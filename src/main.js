@@ -2834,6 +2834,8 @@ async function warmUp(tapped) {
   try { if (ski.start().ok) { await nextTick(); if (!tapped()) await draw(); } } catch (e) { /* */ }
   // vratca, štartni lok in nasprotnik: brez zastoja ob prvi tekmi
   try { if (!tapped() && ski.active) { ski.startLive(SkiMode.LIVE[0], [{ name: "", time: 100 }]); await nextTick(); if (!tapped()) await draw(); } } catch (e) { /* */ }
+  // pripravljeni senčilniki ostanejo v spominu tudi po pospravljanju, zato prvi spust steče brez čakanja
+  if (world.renderer) for (const p of world.renderer.info.programs || []) if (!p._keep) { p._keep = true; p.usedTimes++; }
   if (ski.active) ski._teardown(true);
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

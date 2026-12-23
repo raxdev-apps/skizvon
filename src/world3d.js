@@ -4214,7 +4214,7 @@ class World3D {
           if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
           else if (this.composer && this.q.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
           else if (pr > 1) this.renderer.setPixelRatio(1);
-          else if (this.composer) { this.composer.dispose && this.composer.dispose(); this.composer = null; this.bloomPass = null; }
+          else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;      // brez menjave izhoda: sicer bi se sredi vožnje znova prevedli vsi senčilniki
           else if (pr > 0.72) this.renderer.setPixelRatio(pr - 0.14);
           else if (this.renderer.shadowMap.autoUpdate && this.fps < 30) { this.renderer.shadowMap.autoUpdate = false; if (this.sun) this.sun.castShadow = false; }
           this._resize(); this._slow = -1;
