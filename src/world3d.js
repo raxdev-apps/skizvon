@@ -1121,6 +1121,19 @@ class World3D {
     }
   }
 
+  /** Naprava si zapomni, kaj zmore gladko: naslednja tekma tako začne brez zatikanja. Po treh dneh poskusi znova v polni ločljivosti. */
+  _saveGfx() {
+    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, bl: !this.bloomPass || this.bloomPass.enabled, t: Date.now() })); } catch (e) { /* brez shrambe */ }
+  }
+  restoreGfx() {
+    let g = null; try { g = JSON.parse(localStorage.getItem("skiresort1.gfx") || "null"); } catch (e) { /* */ }
+    if (!this.renderer || !g || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
+    this.renderer.setPixelRatio(clamp(g.pr, 0.72, this.renderer.getPixelRatio()));
+    if (!g.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
+    if (!g.bl && this.bloomPass) this.bloomPass.enabled = false;
+    this._resize();
+  }
+
   _setupControls() {
     const dom = this.renderer.domElement;
     if (this.OrbitControls) {
@@ -4203,14 +4216,14 @@ class World3D {
       this._fpsFrames = 0;
       if (this.skiFocus && this.renderer) {            // smučanje mora teči gladko: najprej ločljivost, nato bleščanje in sence
         this._slow = this.fps < 42 ? (this._slow || 0) + 1 : 0;
-        if (this._slow >= 2) {
+        if (this._slow >= (this.fps < 24 ? 1 : 2)) {
           const pr = this.renderer.getPixelRatio();
           if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
           else if (this.composer && this.q.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
           else if (pr > 1) this.renderer.setPixelRatio(1);
           else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;      // brez menjave izhoda: sicer bi se sredi vožnje znova prevedli vsi senčilniki
           else if (pr > 0.72) this.renderer.setPixelRatio(pr - 0.14);
-          this._resize(); this._slow = -1;
+          this._resize(); this._slow = this.fps < 24 ? 0 : -1; this._saveGfx();
         }
       } else if (this.opts.quality === "auto" && this.renderer) {
         if (this.fps < 28) this._lowFpsTime++;
