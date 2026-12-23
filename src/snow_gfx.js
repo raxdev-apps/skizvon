@@ -88,8 +88,8 @@ function buildGates(list, gy, env) {
     `;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: gateAtlas(), roughness: 0.5, side: THREE.DoubleSide, envMap: env, envMapIntensity: 0.55 });
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, un); sh.vertexShader = vs + sh.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = gateP(position); vNx = 1.0 - min(abs(aK.y - uNext), 1.0); vCl = step(0.0001, aK.x);");
-    sh.fragmentShader = "uniform float uGT, uE; varying float vNx, vCl;\n" + sh.fragmentShader.replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += uE * diffuseColor.rgb * (0.16 + 0.2 * vCl + vNx * (0.22 + 0.2 * sin(uGT * 5.0)));"); };
-  m.customProgramCacheKey = () => "gate-v1";
+    sh.fragmentShader = "uniform float uGT, uE; varying float vNx, vCl;\n" + sh.fragmentShader.replace("#include <map_fragment>", "diffuseColor *= texture2D(map, vec2(gl_FrontFacing ? vMapUv.x : 1.0 - vMapUv.x, vMapUv.y));").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += uE * diffuseColor.rgb * (0.16 + 0.2 * vCl + vNx * (0.22 + 0.2 * sin(uGT * 5.0)));"); };
+  m.customProgramCacheKey = () => "gate-v2";
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); dm.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, un); sh.vertexShader = vs + sh.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = gateP(position); vNx = vCl = 0.0;"); }; dm.customProgramCacheKey = () => "gate-d1";
   const mesh = new THREE.Mesh(g, m); mesh.customDepthMaterial = dm; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
   return { mesh, next: (i) => { un.uNext.value = i; }, hit: (x, z, yaw) => { un.uHit.value.set(x, z, un.uGT.value, yaw); }, tick: (dt) => { un.uGT.value += dt; }, t: un };
