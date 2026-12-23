@@ -146,7 +146,7 @@ Object.assign(World3D.prototype, {
     if (wire.length) { const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)), mt = new THREE.LineBasicMaterial({ color: 0x20242a }); G.add(new THREE.LineSegments(g, mt)); pl.own.push(g, mt); }
 
     for (const l of this.plzLamps || []) l.intensity = 0;
-    if (level > 1 && this.plzLamps) (level > 2 ? [-14, 16] : [-8]).forEach((lz, i) => { const [x, z] = plzAt(0, lz), l = this.plzLamps[i]; l.position.set(x, Y(x, z) + 7, z); (pl.lamps = pl.lamps || []).push(l); });
+    if (level > 1 && this.plzLamps) (level > 2 ? [-14, 16] : [-8]).forEach((lz, i) => { const [x, z] = plzAt(0, lz), l = this.plzLamps[i]; if (!l) return; l.position.set(x, Y(x, z) + 7, z); (pl.lamps = pl.lamps || []).push(l); });
     // gostje
     const cap = Math.min(pl.spots.length, { 2500: 60, 7000: 110, 14000: 190, 24000: 260 }[this.q.trees] || 110), gg = guestGeo(), hg = headGeo(), vc = this.mats.vc;
     for (let i = pl.spots.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pl.spots[i], pl.spots[j]] = [pl.spots[j], pl.spots[i]]; }

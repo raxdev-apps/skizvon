@@ -550,31 +550,6 @@ async function paintTerrain(d, S, seed) {
    4. GEOMETRIJE MODELOV
    ===================================================================== */
 /** Večplastna smreka z zasneženimi vejami (višina 1, osnova y=0) */
-function spruceGeometry(variant, seg, rng, hi) {
-  // etaže povešenih vej: temno zelena ob deblu, sneg na zgornji strani in konicah
-  const tiers = hi ? 19 : seg >= 7 ? 10 : 8, pts = hi ? 17 : seg >= 7 ? 11 : 9, pos = [], col = [], nor = [], V = [];
-  const baseR = variant === "tall" ? 0.17 : variant === "wide" ? 0.25 : 0.205, snowK = (variant === "snowy" ? 0.8 : variant === "wide" ? 0.5 : 0.36) * (hi ? 0.62 : 1);
-  const c0 = new THREE.Color(hi ? 0x142c1e : 0x14261d), c1 = new THREE.Color(hi ? 0x2f5a3c : 0x2c4a38), cs = new THREE.Color(0xe9eff7), c = new THREE.Color(), n = new THREE.Vector3();
-  const v = (x, y, z, k, sn) => ({ x, y, z, k, sn });
-  const tri = (A, B, C) => { for (const p of [A, B, C]) { pos.push(p.x, p.y, p.z); c.copy(c0).lerp(c1, p.k).lerp(cs, p.sn); col.push(c.r, c.g, c.b); n.set(p.x, 0.12 + (1 - p.k) * 0.05, p.z).normalize(); n.y += 0.55; n.normalize(); nor.push(n.x, n.y, n.z); } };
-  for (let t = 0; t < tiers; t++) {
-    const f = t / tiers, y = 0.1 + Math.pow(f, 0.92) * (hi ? 0.86 : 0.82), R = (baseR * Math.pow(1 - f, 0.86) + 0.012) * (hi ? 0.88 + rng() * 0.26 : 1), h = (hi ? 0.115 : 0.17) * (1 - f * 0.42), off = rng() * 6.28, m = Math.max(6, pts - (t >> 2));
-    const top = v(0, y + h, 0, 0.1, 0.25 * snowK), ring = [];
-    for (let i = 0; i < m * 2; i++) {
-      const a = off + (i / (m * 2)) * Math.PI * 2 + (rng() - 0.5) * 0.12, tip = i % 2 === 0, r = R * (tip ? 0.9 + rng() * 0.28 : 0.56 + rng() * 0.1);
-      ring.push(v(Math.cos(a) * r, y + (tip ? -0.012 - rng() * 0.02 : 0.03), Math.sin(a) * r, tip ? 1 : 0.35, tip ? (0.35 + rng() * 0.6) * snowK : 0.02));
-    }
-    const mid = ring.map((p, i) => v(p.x * 0.52, y + h * 0.56, p.z * 0.52, 0.5, i % 2 === 0 ? (0.55 + rng() * 0.4) * snowK : 0.12));
-    for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; tri(top, mid[j], mid[i]); tri(mid[i], mid[j], ring[i]); tri(mid[j], ring[j], ring[i]); }
-  }
-  void V;
-  const tr = P(Cyl(0.012, 0.022, 0.16, 5), 0x3d2a1e, 0, 0.07, 0), tn = tr.index ? tr.toNonIndexed() : tr;
-  pos.push(...tn.attributes.position.array); nor.push(...tn.attributes.normal.array); col.push(...tn.attributes.color.array);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
-
 /** Stoječi smučar (izvor = stopala, naprej = +z). Bela = barva bunde. */
 function skierGeometry() {
   const p = [];
@@ -690,9 +665,9 @@ function createMaterials() {
           float dth = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (dth > smoothstep(1.6, 4.2, rr)) discard;
         }
-      }`);
+      }`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.26;");      // odboj svetlobe s snega v senčne strani
   };
-  vc.customProgramCacheKey = () => "vc-fx-v1";
+  vc.customProgramCacheKey = () => "vc-fx-v2";
   const vcMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 });
   const window = new THREE.MeshStandardMaterial({ color: 0x1b2533, roughness: 0.25, metalness: 0.2, emissive: new THREE.Color(0xffb35c), emissiveIntensity: 0 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fd6ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.38, depthWrite: false });
@@ -712,7 +687,8 @@ function createMaterials() {
   const ghostBad = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
   const road = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.9 });
   calm(lamp, "0.22"); calm(lampRed, "0.35");
-  return { vc, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
+  const tree = treeMaterial(vc);
+  return { vc, tree, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
 }
 
 /* =====================================================================
@@ -852,6 +828,13 @@ function createSnowfall(count, texture) {
 /* =====================================================================
    7. NEBO (gradient, sonce, sončni zahod, zvezde, luna)
    ===================================================================== */
+/** Ponovljiv šum za ciruse: r in g sta neodvisna */
+function cirrusTex() {
+  const S = 256, D = new Uint8Array(S * S * 4), R = mulberry32(909), G = [4, 8, 16, 32, 64].map((n) => [n, Float32Array.from({ length: n * n * 2 }, R)]), at = (n, g, o, u, v) => { u *= n; v *= n; const i = Math.floor(u), j = Math.floor(v), f = u - i, e = v - j, a = f * f * (3 - 2 * f), b = e * e * (3 - 2 * e), q = (x, y) => g[((y % n) * n + (x % n)) * 2 + o]; return lerp(lerp(q(i, j), q(i + 1, j), a), lerp(q(i, j + 1), q(i + 1, j + 1), a), b); };
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) for (let o = 0; o < 2; o++) { let h = 0, k = 0.5; for (const [n, g] of G) { h += at(n, g, o, i / S, j / S) * k; k *= 0.55; } D[(j * S + i) * 4 + o] = clamp((h / 1.055 - 0.2) / 0.6, 0, 1) * 255; }
+  const t = new THREE.DataTexture(D, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+
 function createSky() {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -864,7 +847,7 @@ function createSky() {
       uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
       uStars: { value: 0 },
       uCloud: { value: 0 },
-      uTime: { value: 0 }
+      uTime: { value: 0 }, uCir: { value: cirrusTex() }, uDay: { value: 1 }
     },
     vertexShader: `
       varying vec3 vDir;
@@ -876,7 +859,7 @@ function createSky() {
     fragmentShader: `
       uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround;
       uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunVis;
-      uniform vec3 uMoonDir; uniform float uStars; uniform float uCloud; uniform float uTime;
+      uniform vec3 uMoonDir; uniform float uStars; uniform float uCloud; uniform float uTime; uniform sampler2D uCir; uniform float uDay;
       varying vec3 vDir;
       float hash13(vec3 p3){ p3 = fract(p3 * .1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
       void main(){
@@ -890,6 +873,13 @@ function createSky() {
         col += uSunColor * pow(sd, 64.0) * 0.6 * (1.0 - uCloud);
         float band = exp(-abs(h) * 9.0) * pow(sd, 2.0);
         col += uSunColor * band * 0.25;
+        // visoki tanki oblaki (cirusi), raztegnjeni v smer vetra
+        if (h > 0.015 && uDay > 0.01) {
+          vec2 q = dir.xz / (h + 0.16); q = mat2(0.86, 0.5, -0.5, 0.86) * q + uTime * 0.0006; float w = texture2D(uCir, q * vec2(0.05, 0.05) + 0.3).g;
+          q += (w - 0.5) * 0.9; float a1 = texture2D(uCir, q * vec2(0.10, 0.34)).r, a2 = texture2D(uCir, q * vec2(0.31, 1.15) + 0.4).g, a3 = texture2D(uCir, q * vec2(0.9, 2.6)).r;
+          float ci = smoothstep(0.44, 0.92, a1 * 0.62 + a2 * 0.26 + a3 * 0.14) * smoothstep(0.26, 0.60, w) * smoothstep(0.015, 0.16, h);
+          col = mix(col, mix(vec3(0.93, 0.95, 1.0), uSunColor, 0.25) * (0.95 + 0.5 * pow(sd, 5.0)), ci * 0.72 * uDay * (1.0 - uCloud));
+        }
         // sončni disk (HDR → bloom)
         col += uSunColor * smoothstep(0.99955, 0.99985, sd) * 9.0 * uSunVis * (1.0 - uCloud * 0.9);
         // zvezde
@@ -1423,8 +1413,7 @@ class World3D {
       { name: "snowy", w: 0.3 }
     ];
     const geos = this.treeHi = variants.map((v) => {   // podrobne smreke: ob Plaži in blizu smučarja, drugje njihove slike
-      const g = spruceGeometry(v.name, 8, mulberry32(seed + v.name.length), this.q.trees > 2500), p = g.attributes.position, c = g.attributes.color;
-      for (let i = 0; i < p.count; i++) { const k = 0.45 + 0.55 * smoothstep(0.15, 0.95, Math.hypot(p.getX(i), p.getZ(i)) / (0.26 * (1.06 - p.getY(i)))); c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); }
+      const g = spruceBranches(v.name, mulberry32(seed + v.name.length), this.q.trees > 2500);
       return g;
     });
     const lists = variants.map(() => []);
@@ -1472,7 +1461,7 @@ class World3D {
       if (!list.length) return;
       const cells = new Map(); for (const t of list) { const k = Math.floor((t.x + d.half) / d.sizeM * 14) + "," + Math.floor((t.z + d.half) / d.sizeM * 14); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t); }
       for (const list of cells.values()) {
-      const im = new THREE.InstancedMesh(geos[vi], this.mats.vc, list.length);
+      const im = new THREE.InstancedMesh(geos[vi], this.mats.tree, list.length);
       list.forEach((t, n) => {
         _m4.compose(_v1.set(t.x, t.y, t.z), _q.setFromEuler(_e.set(t.lean, t.rot, t.lean * 0.6)), _sc.set(t.h * 0.95, t.h, t.h * 0.95));
         im.setMatrixAt(n, _m4);
@@ -1518,15 +1507,15 @@ class World3D {
     if (this._cards) return this._cards;
     const S = 3, PX = this.q.trees > 2500 ? 256 : 128, P0 = [4, 34, 66], rt = new THREE.WebGLRenderTarget(S * PX, S * PX, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
     rt.texture.anisotropy = 4;
-    const bake = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: true,
-      vertexShader: "varying vec3 vC; varying vec3 vP; void main(){ vC = color; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: "varying vec3 vC; varying vec3 vP; void main(){ float r = length(vP.xz) / (0.26 * (1.06 - vP.y)); float ao = mix(0.42, 1.0, smoothstep(0.15, 0.95, r)); gl_FragColor = vec4(sqrt(vC * ao), 1.0); }" });
+    const bake = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: true, uniforms: { map: { value: branchAtlas() } },
+      vertexShader: "varying vec3 vC; varying vec2 vU; void main(){ vC = color; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: "uniform sampler2D map; varying vec3 vC; varying vec2 vU; void main(){ vec4 t = texture2D(map, vU); if (t.a < 0.35) discard; gl_FragColor = vec4(sqrt(t.rgb * vC), 1.0); }" });
     const R = this.renderer;
     if (R) {
       const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.55, 0.55, 0.55, -0.55, 0.1, 10), oldT = R.getRenderTarget(), oldA = R.getClearAlpha(), oldC = R.getClearColor(new THREE.Color()).clone(), oldAuto = R.autoClear;
       R.setRenderTarget(rt); R.setClearColor(0x3a4d44, 0); R.autoClear = false; rt.scissorTest = false; rt.viewport.set(0, 0, S * PX, S * PX); R.clear();
       ["tall", "wide", "snowy"].forEach((name, i) => {
-        const me = new THREE.Mesh(spruceGeometry(name, 8, mulberry32(seed + 31 * i), true), bake); sc.add(me);
+        const me = new THREE.Mesh(spruceBranches(name, mulberry32(seed + 31 * i), true), bake); sc.add(me);
         P0.forEach((p, j) => { const e = p * DEG; cam.position.set(0, 0.5 + Math.sin(e) * 4, Math.cos(e) * 4); cam.lookAt(0, 0.5, 0); cam.updateMatrixWorld(); rt.viewport.set(i * PX, j * PX, PX, PX); R.setRenderTarget(rt); R.render(sc, cam); });
         sc.remove(me); me.geometry.dispose();
       });
@@ -1548,7 +1537,7 @@ class World3D {
       sh.uniforms.uFs = SKI_FX.ski; sh.uniforms.uFo = SKI_FX.on; sh.uniforms.uFr = SKI_FX.farR;
       sh.vertexShader = head + sh.vertexShader.replace("#include <beginnormal_vertex>", basis + `
         vec3 objectNormal = normalize(cR * position.x * 2.6 + cU * position.y * 0.3 + cV * 0.55 + vec3(0.0, 0.75, 0.0));`).replace("#include <begin_vertex>", place);
-      sh.fragmentShader = "varying vec2 vCard;\n" + sh.fragmentShader.replace("#include <map_fragment>", frag + " tc.rgb /= max(tc.a, 0.04); diffuseColor.rgb *= tc.rgb * tc.rgb; diffuseColor.a = tc.a * (1.0 + lod * 0.32);");
+      sh.fragmentShader = "varying vec2 vCard;\n" + sh.fragmentShader.replace("#include <map_fragment>", frag + " tc.rgb /= max(tc.a, 0.04); diffuseColor.rgb *= tc.rgb * tc.rgb; diffuseColor.a = tc.a * (1.0 + lod * 0.32);").replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\n material.specularColor = vec3(0.0); material.specularF90 = 0.0;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.16;");
     };
     // senca: ista slika, obrnjena proti soncu
     const dep = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: rt.texture, alphaTest: 0.5 });
@@ -1558,7 +1547,7 @@ class World3D {
       sh.fragmentShader = "varying vec2 vCard;\n" + sh.fragmentShader.replace("#include <map_fragment>", frag + " diffuseColor.a = tc.a * (1.0 + lod * 0.32);");
     };
     dep.customProgramCacheKey = () => "tree-card-depth-1";
-    mat.customProgramCacheKey = () => "tree-card-1";
+    mat.customProgramCacheKey = () => "tree-card-3";
     return (this._cards = { geo, mat, dep });
   }
 
@@ -1658,18 +1647,19 @@ class World3D {
     pm.onBeforeCompile = (sh) => {
       sh.uniforms.uPN = pN; sh.uniforms.uCity = { value: cities };
       sh.vertexShader = "varying vec3 vPw; varying vec3 vPn;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPw = position; vPn = normal;");
-      sh.fragmentShader = `varying vec3 vPw; varying vec3 vPn; uniform float uPN; uniform vec3 uCity[8];
+      sh.fragmentShader = `float pH; varying vec3 vPw; varying vec3 vPn; uniform float uPN; uniform vec3 uCity[8];
         float ph(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
         float pn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(ph(i), ph(i+vec2(1,0)), f.x), mix(ph(i+vec2(0,1)), ph(i+vec2(1,1)), f.x), f.y); }
         float pf(vec2 p){ return pn(p) * .5 + pn(p * 2.1 + 7.) * .27 + pn(p * 4.3 + 3.) * .15 + pn(p * 9.1) * .08; }
       ` + sh.fragmentShader.replace("#include <color_fragment>", `
         float n1 = pf(vPw.xz / 420.0), n2 = pf(vPw.xz / 70.0 + 11.0), st = 1.0 - normalize(vPn).y;
-        float n3 = pf(vPw.xz / 19.0 + 5.0);
+        float n3 = pf(vPw.xz / 19.0 + 5.0), pd = length(vViewPosition), n4 = mix(0.5, pn(vPw.xz / 6.5) * .6 + pn(vPw.xz / 3.1 + 4.) * .4, 1.0 - smoothstep(2500.0, 7000.0, pd));
         float fo = (1.0 - smoothstep(1380.0, 1640.0, vPw.y + (n1 - .5) * 420.0)) * smoothstep(.3, .62, n1 * .5 + n2 * .35 + n3 * .2 + st * .5) * (.55 + n3 * .75) * smoothstep(360.0, 520.0, vPw.y + n2 * 90.0);
         float ro = smoothstep(.13, .3, st + (n2 - .5) * .3 + (n3 - .5) * .14) * smoothstep(1350.0, 1750.0, vPw.y);
         float gul = smoothstep(.42, .62, pf(vec2(vPw.x + vPw.z, vPw.y * .7) / vec2(150.0, 420.0)));
         vec3 pc = mix(vec3(.80, .86, .95), vec3(.90, .93, .97), n1);
-        pc = mix(pc, vec3(.03, .055, .05) + n2 * .035, fo * .93);
+        vec3 fC = mix(vec3(.022, .045, .042), vec3(.085, .12, .125), n2 * .55 + n4 * .5); fC = mix(fC, vec3(.62, .69, .78), smoothstep(.56, .80, n4 * .62 + n3 * .28 + (vPw.y - 900.0) * .00026) * .62);      // zasnežene krošnje
+        pc = mix(pc, fC, fo * .95);
         pc = mix(pc, vec3(.25, .255, .265) * (.5 + n2 * .5 + n3 * .6), ro * (.62 + .38 * gul));
         // kotlina: krpe polj, gozdički in vasi
         float lo = (1.0 - smoothstep(470.0, 620.0, vPw.y)) * (1.0 - smoothstep(.02, .07, st));
@@ -1679,7 +1669,8 @@ class World3D {
         float vil = smoothstep(.68, .8, pf(vPw.xz / 900.0 + 31.0)), hs = step(.62, ph(floor(vPw.xz / 26.0)));
         fd = mix(fd, mix(vec3(.62, .64, .68), vec3(.36, .22, .17), ph(floor(vPw.xz / 26.0) + 3.0)), vil * hs * .85);
         pc = mix(pc, fd, lo);
-        diffuseColor.rgb = pc;`).replace("#include <emissivemap_fragment>", `
+        diffuseColor.rgb = pc; pH = n1 * 60.0 * (1.0 - lo) + n2 * 26.0 * (1.0 - lo) + n3 * 5.0 * (fo + ro) + n4 * 2.2 * fo;`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt = dot(sX, r1); vec3 gr = sign(dt) * (dFdx(pH) * r1 + dFdy(pH) * r2); normal = normalize(abs(dt) * normal - gr * 0.8); }`).replace("#include <emissivemap_fragment>", `
         if (uPN > 0.01) {
           float den = smoothstep(.70, .82, pf(vPw.xz / 900.0 + 31.0)) * .5;
           for (int i = 0; i < 8; i++) { float q = length(vPw.xz - uCity[i].xy) / uCity[i].z; den += exp(-q * q * 2.2); }
@@ -3644,7 +3635,7 @@ class World3D {
     su.uMoonDir.value.copy(moon);
     su.uStars.value = pal.stars;
     su.uCloud.value = cloud;
-    su.uTime.value = this.time;
+    su.uTime.value = this.time; su.uDay.value = smoothstep(-2, 10, sun.elevDeg);
 
     // svetloba: sonce podnevi, luna ponoči
     const useSun = sun.elevDeg > -3;
@@ -3673,7 +3664,8 @@ class World3D {
       this.hemi.groundColor.lerp(_c.set(0xa4b8e0), 0.8 * lk);
       this.hemi.intensity = lerp(this.hemi.intensity, 0.98, lk);
       if (this.terrainUniforms) this.terrainUniforms.uSunDirView.value.copy(lightDir).transformDirection(this.camera.matrixWorldInverse);
-      fogC.lerp(_c.set(0xc3cfe8), 0.5 * lk);
+      fogC.lerp(_c.set(0xb9cdee), 0.7 * lk);
+      su.uTop.value.lerp(_c.set(0x1549b0), 0.55 * lk); su.uHorizon.value.lerp(_c.set(0xb4cff2), 0.45 * lk);
     }
 
     // sence sledijo pogledu
@@ -3696,7 +3688,7 @@ class World3D {
     this.sun.target.updateMatrixWorld();
 
     // megla
-    const baseDensity = 0.000035 + cloud * 0.00065 + (look ? (W.mist || 0) * wi : 0);   // gosta megla samo med smučanjem
+    const baseDensity = (look ? 0.000035 + 0.000062 * lk : 0.000035) + cloud * 0.00065 + (look ? (W.mist || 0) * wi : 0);   // gosta megla samo med smučanjem
     this.scene.fog.color.copy(fogC);
     this.scene.fog.density = lerp(this.scene.fog.density, baseDensity, clamp(dt * 1.5, 0, 1));
 

@@ -668,7 +668,7 @@ class NearForest {
     this.group = new THREE.Group();
     this.cap = world.q.trees >= 14000 ? 420 : 260;
     this.ims = (world.treeHi || []).map((g) => {
-      const m = new THREE.InstancedMesh(g, world.mats.vc, this.cap);
+      const m = new THREE.InstancedMesh(g, world.mats.tree, this.cap);
       m.frustumCulled = false; m.castShadow = true; m.count = 0;
       this.group.add(m);
       return m;
@@ -1253,8 +1253,8 @@ class SkiMode {
       const fm = new THREE.Mesh(merge(parts), vc);
       fm.castShadow = true;
       g.add(fm, this._dye(x - pt.nx * half, z - pt.nz * half, x + pt.nx * half, z + pt.nz * half, 0.5, 0x5b2be0, 0.75));
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(half, half, 9, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: "varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying float h; void main(){ gl_FragColor = vec4(0.46, 0.3, 0.95, pow(1.0 - h, 3.2) * 0.26); }" }));
-      beam.position.set(x, this.gy(x, z) + 4.4, z);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(half, half, 4.2, 28, 1, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: "varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying float h; void main(){ gl_FragColor = vec4(0.46, 0.3, 0.95, pow(1.0 - h, 2.4) * 0.2); }" }));
+      beam.position.set(x, this.gy(x, z) + 2.0, z);
       g.add(beam);
       this.root.add(g);
       this.markers.push({ p, x, z, tx: pt.tx, tz: pt.tz, nx: pt.nx, nz: pt.nz, half, along, group: g, side: 0 });
