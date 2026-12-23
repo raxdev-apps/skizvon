@@ -283,7 +283,7 @@ class SnowPatch {
     const mat = new THREE.MeshStandardMaterial({ map: w._layerTexture(), normalMap: w.tex.snowDetail, normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.88, metalness: 0 });
     const U = {
       uSki: this.uSki, uCond: this.uCond, uCatO: this.uCatO, uCatT: this.uCatT, uTrk: { value: tracks ? tracks.rt.texture : null }, uTrkL: { value: tracks ? tracks.L : 1 }, uTrkE: { value: tracks ? tracks.L / tracks.res : 1 },
-      uCord: { value: w.tex.corduroy.map }, uCordN: { value: w.tex.corduroy.normal }, uSunV: w.terrainUniforms.uSunDirView, uSunC: w.terrainUniforms.uSunCol
+      uGr: { value: snowGrain() }, uUs: { value: snowUsed() }, uSunV: w.terrainUniforms.uSunDirView, uSunC: w.terrainUniforms.uSunCol
     };
     this.uCutF = this.uCutF || { value: new THREE.Vector4(1, 1, 0, 0) };
     mat.defines = { ...(mat.defines || {}), TRK_D: "0.5" };
@@ -302,19 +302,19 @@ class SnowPatch {
           #include <uv_vertex>
           #undef uv`)
         .replace("#include <beginnormal_vertex>", "vec3 objectNormal = normalize(fh.yzw);")
-        .replace("#include <begin_vertex>", `vec2 tr = texture2D(uTrk, wp / uTrkL).rg;
+        .replace("#include <begin_vertex>", `vec2 tr = vec2(0.0); for (int q = 0; q < 9; q++) tr += texture2D(uTrk, (wp + (vec2(float(q % 3), float(q / 3)) - 1.0) * 0.085) / uTrkL).rg / 9.0;
           vec2 eg = 1.0 - smoothstep(vec2(FINE_H - 1.6), vec2(FINE_H - 0.3), abs(position.xz));
-          float dig = (tr.g * (1.0 - tr.r) * 0.42 - tr.r) * TRK_D * eg.x * eg.y;
+          float dig = (tr.g * (1.0 - tr.r) * 0.42 - tr.r) * TRK_D * eg.x * eg.y * smoothstep(0.025, 0.11, tr.r);
           vec3 transformed = vec3(position.x, fh.x + dig, position.z); vW = vec3(wp.x, transformed.y, wp.y);`);
       else sh.vertexShader = "attribute vec4 aG;\nvarying vec4 vG;\nvarying vec3 vW;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vG = aG; vW = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = `float gx, catR; vec4 catM; uniform vec4 uCatO; uniform sampler2D uCatT; uniform vec3 uSki; uniform vec4 uCond; uniform sampler2D uTrk; uniform float uTrkL, uTrkE; uniform sampler2D uCord; uniform sampler2D uCordN; uniform vec3 uSunV; uniform vec3 uSunC;
+      sh.fragmentShader = `float gx, catR; vec4 catM; uniform vec4 uCatO; uniform sampler2D uCatT; uniform vec3 uSki; uniform vec4 uCond; uniform sampler2D uTrk; uniform float uTrkL, uTrkE; uniform sampler2D uGr, uUs; uniform vec3 uSunV; uniform vec3 uSunC;
         varying vec4 vG; varying vec3 vW;
         #ifndef FINE
         uniform vec4 uCutF;
         #endif
+        vec4 gA, gB, uS; vec3 trk; float cPh, cFw, cK, trkBump;
         float trkH(vec2 p){ vec2 t = texture2D(uTrk, p / uTrkL).rg; return t.g * (1.0 - t.r) * 0.42 - t.r; }
         float skH(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-        float ambT(vec2 q){ float r = 0.0; for (int i = 0; i < 6; i++) { float f = float(i); float c = 3.0 + f * 6.3 + 3.0 * sin(q.y * (0.05 + 0.011 * f) + f * 2.1) + 1.2 * sin(q.y * 0.12 + f * 4.0); r = max(r, (1.0 - smoothstep(0.05, 0.14, abs(abs(q.x - c) - 0.17))) * (0.35 + 0.4 * fract(f * 0.618))); } return r; }
         float skFade(vec4 c, float nl){ vec2 e = abs(c.xy / c.w - 0.5); return (1.0 - smoothstep(0.3, 0.49, max(e.x, e.y))) * smoothstep(0.06, 0.24, nl); }
         float skN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(skH(i), skH(i+vec2(1,0)), f.x), mix(skH(i+vec2(0,1)), skH(i+vec2(1,1)), f.x), f.y); }
       ` + sh.fragmentShader
@@ -329,37 +329,45 @@ class SnowPatch {
           vec2 tD = abs(vW.xz - uSki.xz);
           float tK = 1.0 - smoothstep(0.36 * uTrkL, 0.46 * uTrkL, max(tD.x, tD.y)) ; tK *= 1.0 - catM.r;
           vec3 baseC = texture2D(map, vMapUv).rgb;
-          float grain = skN(vW.xz * 0.11) * 0.5 + skN(vW.xz * 0.9) * 0.2 + skN(vW.xz * 3.1) * 0.3;
-          vec3 snowC = mix(vec3(0.70, 0.755, 0.835), vec3(0.80, 0.835, 0.88), grain);
-          baseC *= 0.86;
+          gA = texture2D(uGr, vW.xz * 0.61); gB = texture2D(uGr, vW.xz * 0.083 + 0.37); vec4 gC = texture2D(uGr, vW.xz * 0.0091 + 0.11);
+          float onP = gx * (1.0 - vG.w), fr = max(uCond.z, 0.0);
+          vec3 snowC = mix(vec3(0.775, 0.83, 0.915), vec3(0.895, 0.92, 0.955), clamp(gC.b * 0.55 + gB.b * 0.35 + gA.b * 0.1, 0.0, 1.0));
+          baseC *= 0.93;
           baseC = mix(baseC, snowC, sNear * 0.95 * (1.0 - vG.w));
-          float cordK = gx * (1.0 - 0.75 * uCond.z) * (1.0 - 0.35 * uCond.y);
           float nearK = 1.0 - smoothstep(30.0, 120.0, sDist);
-          float hardK = gx * (1.0 - 0.85 * uCond.z) * (1.0 - 0.5 * uCond.y);
-          vec2 q1 = mat2(0.86, 0.5, -0.5, 0.86) * vW.xz, q2 = mat2(0.94, -0.34, 0.34, 0.94) * vW.xz; q1.x += 1.6 * skN(vW.xz * 0.12); q2.x += 1.9 * skN(vW.xz * 0.1 + 7.0);
-          float scr = smoothstep(0.72, 0.9, skN(q1 * vec2(9.0, 0.55))) * smoothstep(0.42, 0.62, skN(q1 * 0.23)) + smoothstep(0.74, 0.92, skN(q2 * vec2(8.0, 0.5) + 31.0)) * smoothstep(0.45, 0.65, skN(q2 * 0.21 + 9.0));
-          float blot = skN(vW.xz * 0.42) * 0.6 + skN(vW.xz * 1.3 + 5.0) * 0.4;
-          baseC *= 1.0 + hardK * nearK * ((blot - 0.5) * 0.16 - scr * 0.13);
-          float iceK = uCond.x * mix(0.42, 1.0, smoothstep(-0.45, 0.2, sin(vW.x * 0.071 + sin(vW.z * 0.053) * 1.7) * sin(vW.z * 0.083 + sin(vW.x * 0.047) * 1.3))) * (0.8 + 0.2 * skN(vW.xz * 0.7)) * (1.0 - vG.w) * (1.0 - smoothstep(160.0, 260.0, sDist));
-          baseC = mix(baseC, texture2D(uCord, vG.yz * vec2(1.0, 0.11)).rgb * vec3(0.955, 0.97, 0.99), cordK * (0.16 + 0.3 * catM.r) * (1.0 - smoothstep(0.1, 0.5, fwidth(vG.y))));
-          vec2 trk = texture2D(uTrk, vW.xz / uTrkL).rg * tK;
-          float tDeep = 1.0 - exp(-trk.r * 5.5);
-          baseC *= mix(vec3(1.0), vec3(0.62, 0.73, 0.88), tDeep * 0.6);
-          baseC += trk.g * (1.0 - tDeep) * 0.12;
-          float amb = ambT(vec2(vG.y * 9.0, vG.z * 18.0)) * gx * (1.0 - smoothstep(35.0, 95.0, sDist));
-          baseC *= mix(vec3(1.0), vec3(0.70, 0.76, 0.90), amb);
+          // sledi drugih smučarjev: na urejeni progi zareze robnikov, v novem snegu skoraj nič
+          vec2 pU = vec2(vG.y * 9.0 / 12.0, vG.z * 18.0 / 48.0); uS = texture2D(uUs, pU); float usK = gx * (1.0 - 0.7 * fr) * smoothstep(0.34, 0.62, gB.b * 0.5 + gC.b * 0.5) * (1.0 - catM.r);
+          trk = texture2D(uTrk, vW.xz / uTrkL).rgb * tK;
+          // rebra ratraka na 6 cm; kar je manjše od pike, izgine namesto da migota
+          float acr = vG.y * 9.0 + (gC.b - 0.5) * 0.12; cPh = acr / 0.06 * 6.28318; cFw = fwidth(acr) / 0.06; cK = gx * (1.0 - 0.8 * fr) * (1.0 - 0.45 * uCond.y) * (1.0 - trk.b) * (1.0 - 0.75 * usK * uS.a) * (0.55 + 0.75 * gB.b) * max(1.0, 1.6 * catM.r);
+          float cV = 1.0 - smoothstep(0.22, 0.62, cFw), band = texture2D(uGr, vec2(acr * 0.19, vG.z * 0.02)).b - 0.5, band2 = texture2D(uGr, vec2(acr * 0.045, vG.z * 0.011) + 0.5).b - 0.5, seam = 1.0 - smoothstep(0.03, 0.11, abs(fract(acr / 4.6) - 0.5) * 4.6);
+          baseC *= 1.0 + cK * (0.055 * cos(cPh) * cV + (0.16 * band + 0.10 * band2) * (1.0 - smoothstep(60.0, 170.0, sDist))) - cK * seam * 0.10 * nearK;
+          baseC *= 1.0 + ((gB.b - 0.5) * 0.10 + (gA.b - 0.5) * 0.09) * nearK;
+          baseC *= mix(vec3(1.0), mix(vec3(0.70, 0.79, 0.93), vec3(1.05), smoothstep(0.32, 0.62, uS.b)), usK * 0.8 * (1.0 - smoothstep(60.0, 150.0, sDist)));
+          float iceK = uCond.x < 0.01 ? 0.0 : uCond.x * mix(0.42, 1.0, smoothstep(-0.45, 0.2, sin(vW.x * 0.071 + sin(vW.z * 0.053) * 1.7) * sin(vW.z * 0.083 + sin(vW.x * 0.047) * 1.3))) * (0.8 + 0.2 * skN(vW.xz * 0.7)) * (1.0 - vG.w) * (1.0 - smoothstep(160.0, 260.0, sDist));
+          // lastna sled: zglajeno dno je modrikasto, nasuti rob je svež in bel
+          float tDeep = 1.0 - exp(-trk.r * 7.0); trkBump = trk.g * (1.0 - tDeep);
+          baseC *= mix(vec3(1.0), vec3(0.56, 0.70, 0.90), tDeep * 0.62);
+          baseC *= 1.0 - trk.b * 0.055 * (1.0 - tDeep);
+          baseC += trkBump * 0.2;
           baseC = mix(baseC, vec3(0.085, 0.215, 0.36) * (0.70 + 0.3 * skN(vW.xz * vec2(0.5, 2.3))) + 0.07 * smoothstep(0.88, 0.97, 1.0 - abs(skN(vW.xz * 0.8) - 0.5) * 2.0), iceK * 0.8);
           baseC *= mix(vec3(1.0), vec3(0.70, 0.725, 0.73) * (0.93 + 0.09 * skN(vW.xz * 0.35)), uCond.y);
           baseC = mix(baseC, baseC * vec3(1.05, 1.045, 1.03), uCond.z);
           if (catR > 0.01) { float lum = skN(vW.xz * 0.75) * 0.55 + skN(vW.xz * 2.3 + 4.0) * 0.45; baseC *= 1.0 - catR * (0.1 + 0.3 * smoothstep(0.35, 0.75, lum)); }
           baseC += catM.g * 0.1;
           diffuseColor.rgb = baseC;`)
-        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n          roughnessFactor = mix(roughnessFactor, 0.12, iceK * 0.92); roughnessFactor = mix(roughnessFactor, 0.55, uCond.y * 0.7);")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n          roughnessFactor = mix(roughnessFactor, 0.12, iceK * 0.92); roughnessFactor = mix(roughnessFactor, 0.55, uCond.y * 0.7); roughnessFactor = mix(roughnessFactor, 0.5, trk.b * 0.7 + usK * uS.a * 0.25);")
         .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(/\? getShadow\( directionalShadowMap\[ i \],([^;]*)\) : 1\.0;/, "? mix( 1.0, getShadow( directionalShadowMap[ i ],$1), skFade( vDirectionalShadowCoord[ i ], dot( normalize( vNormal ), directLight.direction ) ) ) : 1.0;"))
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-          if (gx > 0.01) {
-            vec3 cN = texture2D(uCordN, vG.yz * vec2(1.0, 0.11)).xyz * 2.0 - 1.0; cN.xy *= (0.2 + 0.32 * catM.r) * (1.0 - 0.8 * uCond.z) * (1.0 - 0.6 * iceK) * (1.0 - smoothstep(25.0, 90.0, sDist));
-            normal = normalize(mix(normal, normalize(getTangentFrame(-vViewPosition, nonPerturbedNormal, vG.yz) * cN), gx * 0.9));
+          {
+            float nk = 1.0 - smoothstep(7.0, 34.0, sDist), wet = 1.0 - 0.6 * uCond.y, sm = 1.0 - 0.8 * trk.b;
+            vec2 gn = (gA.rg - 0.5) * (0.30 + 0.3 * trkBump + 0.25 * uCond.z) * nk * sm + (gB.rg - 0.5) * 0.34 * (1.0 - smoothstep(30.0, 150.0, sDist)) * (1.0 - 0.6 * iceK);
+            normal = normalize(normal + (viewMatrix * vec4(gn.x, 0.0, gn.y, 0.0)).xyz * wet);
+            if (gx > 0.01) {
+              mat3 tf = getTangentFrame(-vViewPosition, nonPerturbedNormal, vec2(vG.y * 9.0, vG.z * 18.0)); float cV = 1.0 - smoothstep(0.22, 0.62, cFw);
+              vec2 un = (uS.rg - 0.5) * 1.5 * usK * (1.0 - 0.6 * min(iceK, 1.0)) * (1.0 - smoothstep(35.0, 110.0, sDist)); un.x += cK * (0.40 * sin(cPh) * cV + 0.45 * (texture2D(uGr, vec2(vG.y * 1.71, vG.z * 0.02)).r - 0.5)) * (1.0 - 0.92 * min(iceK, 1.0));
+              normal = normalize(normal + tf[0] * un.x + tf[1] * un.y);
+            }
           }
           if (catR > 0.02) {      // razvožen, grudast sneg pred ratrakom
             vec2 pL = vW.xz; float eL = 0.09, k0 = 1.0 - smoothstep(35.0, 110.0, sDist);
@@ -367,15 +375,17 @@ class SnowPatch {
             normal = normalize(normal - (viewMatrix * vec4(gL.x, 0.0, gL.y, 0.0)).xyz * catR * k0 * 1.1);
           }
           if (tK > 0.01) {
-            float e = uTrkE * 1.1;
+            float e = uTrkE * 1.4;
             vec2 gT = vec2(trkH(vW.xz + vec2(e, 0.)) - trkH(vW.xz - vec2(e, 0.)), trkH(vW.xz + vec2(0., e)) - trkH(vW.xz - vec2(0., e))) * TRK_D / (2.0 * e) * tK;
             normal = normalize(normal - (viewMatrix * vec4(gT.x, 0.0, gT.y, 0.0)).xyz);
           }`)
         .replace("#include <dithering_fragment>", `{
-            vec3 Hd = normalize(uSunV + normalize(vViewPosition));
-            float sp = pow(max(dot(normal, Hd), 0.0), 24.0);
-            float gl = 0.6 * step(0.988, skH(floor(vW.xz * 34.0))) * smoothstep(4.0, 9.0, length(vViewPosition)) * (1.0 - smoothstep(9.0, 32.0, length(vViewPosition)));
-            gl_FragColor.rgb += uSunC * gl * sp * 2.2;
+            // kristali: vsak ima svojo ploskvico, zato se med vožnjo prižigajo in ugašajo
+            vec3 Vd = normalize(vViewPosition), Hd = normalize(uSunV + Vd); float vd = length(vViewPosition), gs = clamp(exp2(floor(log2(520.0 / vd))), 4.0, 64.0);
+            vec2 gp = vW.xz * gs, gi = floor(gp); float h1 = skH(gi), h2 = skH(gi + 17.3), h3 = skH(gi + 41.7);
+            vec3 fn = normalize(normal + (viewMatrix * vec4(h1 - 0.5, 0.0, h2 - 0.5, 0.0)).xyz * 1.5); float gl = pow(max(dot(fn, Hd), 0.0), 420.0) * step(0.72, h3) * smoothstep(0.46, 0.1, length(fract(gp) - 0.5)) * (1.0 - smoothstep(24.0, 70.0, vd)) * smoothstep(1.5, 4.0, vd);
+            gl_FragColor.rgb += uSunC * mix(vec3(1.0), vec3(0.8 + 0.5 * h1, 1.0, 0.8 + 0.5 * h2), 0.6) * gl * 2.6 * (1.0 - 0.7 * uCond.y);
+            gl_FragColor.rgb += uSunC * pow(max(dot(normal, Hd), 0.0), 14.0) * 0.05 * (1.0 + 2.0 * trk.b);
             if (iceK > 0.02) {      // led: nebo se zrcali, sonce se zablešči
               vec3 Vn = normalize(vViewPosition), wob = vec3(skN(vW.xz * 1.7) - 0.5, 0.0, skN(vW.xz * 1.7 + 19.0) - 0.5) * 0.10 + vec3(skN(vW.xz * 9.0) - 0.5, 0.0, skN(vW.xz * 9.0 + 3.0) - 0.5) * 0.05;
               vec3 In = normalize(normal + (viewMatrix * vec4(wob, 0.0)).xyz), Rw = inverseTransformDirection(reflect(-Vn, In), viewMatrix);
@@ -388,7 +398,7 @@ class SnowPatch {
           #include <dithering_fragment>`);
     };
     if (fine) mat.defines.FINE_H = this.fineHalf.toFixed(3);
-    mat.customProgramCacheKey = () => "ski-patch-v5" + (fine ? "f" : "");
+    mat.customProgramCacheKey = () => "ski-patch-v6" + (fine ? "f" : "");
     return mat;
   }
 
@@ -512,25 +522,25 @@ class SnowPatch {
 class TrackField {
   constructor(renderer, high) {
     this.r = renderer;
-    this.L = high ? 112 : 56;
+    this.L = high ? 40 : 24;
     this.res = high ? 2048 : 1024;
-    this.rt = new THREE.WebGLRenderTarget(this.res, this.res, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+    this.rt = new THREE.WebGLRenderTarget(this.res, this.res, { type: renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float") ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     this.rt.texture.wrapS = this.rt.texture.wrapT = THREE.RepeatWrapping;
     this.max = 400;
     const g = new THREE.BufferGeometry();
-    this.p = new Float32Array(this.max * 4 * 2); this.q = new Float32Array(this.max * 4 * 3);
+    this.p = new Float32Array(this.max * 4 * 2); this.q = new Float32Array(this.max * 4 * 3); this.e = new Float32Array(this.max * 4 * 2);
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.max * 4 * 3), 3));
     g.setAttribute("aP", new THREE.BufferAttribute(this.p, 2).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute("aQ", new THREE.BufferAttribute(this.q, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aQ", new THREE.BufferAttribute(this.q, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("aE", new THREE.BufferAttribute(this.e, 2).setUsage(THREE.DynamicDrawUsage));
     const ix = [];
     for (let i = 0; i < this.max; i++) { const b = i * 4; ix.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); }
     g.setIndex(ix);
     this.mat = new THREE.ShaderMaterial({
-      vertexShader: "attribute vec2 aP; attribute vec3 aQ; varying vec3 vQ; void main(){ vQ = aQ; gl_Position = vec4(aP * 2.0 - 1.0, 0.0, 1.0); }",
-      fragmentShader: `varying vec3 vQ; void main(){
+      vertexShader: "attribute vec2 aP; attribute vec3 aQ; attribute vec2 aE; varying vec3 vQ; varying vec2 vE; void main(){ vQ = aQ; vE = aE; gl_Position = vec4(aP * 2.0 - 1.0, 0.0, 1.0); }",
+      fragmentShader: `varying vec3 vQ; varying vec2 vE; void main(){      // r = globina, g = nasuti rob (vE.x: na kateri strani), b = zglajenost
         if (vQ.z < 0.0) { gl_FragColor = vec4(0.0); return; }
-        float u = abs(vQ.x), e = 1.0 - smoothstep(0.75, 1.0, abs(vQ.y));
-        gl_FragColor = vec4((1.0 - smoothstep(0.30, 0.60, u)) * vQ.z * e, smoothstep(0.44, 0.66, u) * (1.0 - smoothstep(0.68, 1.0, u)) * vQ.z * e, 0.0, 1.0); }`,
+        float u = abs(vQ.x), e = 1.0 - smoothstep(0.8, 1.0, abs(vQ.y)), sd = clamp(0.5 + 0.5 * sign(vQ.x) * vE.x, 0.0, 1.0);
+        gl_FragColor = vec4((1.0 - smoothstep(0.08, 0.56, u)) * vQ.z * e, smoothstep(0.34, 0.62, u) * (1.0 - smoothstep(0.62, 1.0, u)) * vQ.z * e * (0.35 + 1.3 * sd), (1.0 - smoothstep(0.5, 0.62, u)) * vE.y * e, 1.0); }`,
       depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor
     });
     this.clearMat = this.mat.clone();
@@ -545,19 +555,19 @@ class TrackField {
   }
 
   /** Odtis pravokotnika (x, z), smer (dx, dz), polovična dolžina in širina, globina 0..1 */
-  stamp(x, z, dx, dz, hl, hw, depth) { if (this.list.length < this.max * 0.7) this.list.push([x, z, dx, dz, hl, hw, depth]); }
+  stamp(x, z, dx, dz, hl, hw, depth, side = 0, smooth = 0) { if (this.list.length < this.max * 0.7) this.list.push([x, z, dx, dz, hl, hw, depth, side, smooth]); }
 
-  _quad(n, pts, z) {
+  _quad(n, pts, z, sd = 0, sm = 0) {
     for (let k = 0; k < 4; k++) {
       this.p[(n * 4 + k) * 2] = pts[k][0]; this.p[(n * 4 + k) * 2 + 1] = pts[k][1];
-      this.q[(n * 4 + k) * 3] = k & 1 ? 1 : -1; this.q[(n * 4 + k) * 3 + 1] = k & 2 ? 1 : -1; this.q[(n * 4 + k) * 3 + 2] = z;
+      this.q[(n * 4 + k) * 3] = k & 1 ? 1 : -1; this.q[(n * 4 + k) * 3 + 1] = k & 2 ? 1 : -1; this.q[(n * 4 + k) * 3 + 2] = z; this.e[(n * 4 + k) * 2] = sd; this.e[(n * 4 + k) * 2 + 1] = sm;
     }
   }
 
   _draw(n, mat) {
     if (!n) return;
     const g = this.mesh.geometry;
-    g.attributes.aP.needsUpdate = true; g.attributes.aQ.needsUpdate = true;
+    g.attributes.aP.needsUpdate = true; g.attributes.aQ.needsUpdate = true; g.attributes.aE.needsUpdate = true;
     g.setDrawRange(0, n * 6);
     this.mesh.material = mat;
     this.r.render(this.scene, this.cam);
@@ -588,12 +598,12 @@ class TrackField {
     }
     if (this.list.length) {
       let n = 0;
-      for (const [sx, sz, dx, dz, hl, hw, dep] of this.list) {
+      for (const [sx, sz, dx, dz, hl, hw, dep, sd, sm] of this.list) {
         const u = sx / L - Math.floor(sx / L), v = sz / L - Math.floor(sz / L), m = 1.6 / L;
         for (const ou of u < m ? [0, 1] : u > 1 - m ? [0, -1] : [0]) for (const ov of v < m ? [0, 1] : v > 1 - m ? [0, -1] : [0]) {
           if (n >= this.max) break;
           const c = (a, b) => [u + ou + (dx * b * hl + dz * a * hw) / L, v + ov + (dz * b * hl - dx * a * hw) / L];
-          this._quad(n++, [c(-1, -1), c(1, -1), c(-1, 1), c(1, 1)], dep);
+          this._quad(n++, [c(-1, -1), c(1, -1), c(-1, 1), c(1, 1)], dep, sd, sm);
         }
       }
       this._draw(n, this.mat);
@@ -610,7 +620,7 @@ class TrackField {
    1d2. TRAJNE SLEDI: ostanejo na gori, vidne tudi z žičnice
    ===================================================================== */
 class TrackRibbon {
-  constructor(surface, root, uSki) {
+  constructor(surface, root, uSki, L = 48) {
     this.s = surface; this.N = 5200; this.n = 0; this.head = 0; this.last = null;
     const N = this.N, g = new THREE.BufferGeometry();
     this.P = new Float32Array(N * 12); this.U = new Float32Array(N * 12); this.I = new Uint32Array(N * 6);
@@ -620,7 +630,7 @@ class TrackRibbon {
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide, uniforms: { uSki },
       vertexShader: "attribute vec3 aU; varying vec3 vU; varying vec3 vP; void main(){ vU = aU; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: `uniform vec3 uSki; varying vec3 vU; varying vec3 vP; void main(){
-        float x = vU.x, d = distance(vP.xz, uSki.xz), near = smoothstep(30.0, 42.0, d);
+        float x = vU.x, d = distance(vP.xz, uSki.xz), near = smoothstep(${(L * 0.36).toFixed(1)}, ${(L * 0.47).toFixed(1)}, d);
         float g = vU.y > 0.5 ? 1.0 - smoothstep(0.45, 0.8, abs(x)) : 1.0 - smoothstep(0.1, 0.26, abs(abs(x) - 0.55));
         float lit = vU.y > 0.5 ? smoothstep(0.62, 0.9, abs(x)) * (1.0 - smoothstep(0.9, 1.0, abs(x))) : 0.0;
         float a = (g * (vU.y > 0.5 ? 0.5 : 0.42) + lit * 0.5) * near * (1.0 - smoothstep(500.0, 1500.0, d));
@@ -773,103 +783,7 @@ class SkiRush {
   dispose() { for (const m of [this.poles, this.lumps, this.discs]) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } if (this.group.parent) this.group.parent.remove(this.group); }
 }
 
-/* =====================================================================
-   2. MODEL SMUČARJA (kapsule + inverzna kinematika nog)
-   ===================================================================== */
-function buildSkier(colors = {}) {
-  const C = Object.assign({ jacket: 0xe4572e, jacket2: 0x17324d, pants: 0x1c2733, helmet: 0xf2f4f6, skis: 0xf2c14e, poles: 0xc8ccd2, gloves: 0x15181c, goggles: 0xff9a2e }, colors);
-  const mat = (color, roughness = 0.65, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const M = { jacket: mat(C.jacket), jacket2: mat(C.jacket2), pants: mat(C.pants, 0.75), helmet: mat(C.helmet, 0.3, 0.1), skis: mat(C.skis, 0.35, 0.15), dark: mat(C.gloves, 0.55), boot: mat(0x2c3138, 0.4, 0.1), poles: mat(C.poles, 0.3, 0.8), skin: mat(0xe2b795, 0.7), goggles: mat(C.goggles, 0.08, 0.85) };
-  const mesh = (geo, m, parent, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; };
-  const cap = (r, l) => new THREE.CapsuleGeometry(r, l, 4, 10);
-
-  const root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group(), inner = new THREE.Group();
-  body.position.y = 0.9; inner.position.y = -0.9;
-  root.add(tilt); tilt.add(body); body.add(inner);
-
-  // smuči z izrezanim profilom (širša krivina in rep)
-  const shape = [[-0.86, 0.04, 0.05], [-0.82, 0.052, 0], [-0.5, 0.045, 0], [0, 0.036, 0], [0.45, 0.046, 0], [0.72, 0.058, 0.01], [0.86, 0.045, 0.07], [0.94, 0.018, 0.13]];
-  const pos = [], idx = [];
-  shape.forEach(([z, w, y], i) => {
-    pos.push(-w, y + 0.03, z, w, y + 0.03, z, -w, y, z, w, y, z);
-    if (i) { const b = i * 4, a = b - 4; idx.push(a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, b + 2, a + 3, b + 3, a, a + 2, b, b, a + 2, b + 2, a + 1, b + 1, a + 3, a + 3, b + 1, b + 3); }
-  });
-  const skiGeo = new THREE.BufferGeometry();
-  skiGeo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); skiGeo.setIndex(idx); skiGeo.computeVertexNormals();
-  const skis = [], legs = [], arms = [], gear = [];
-  M.skis.side = THREE.DoubleSide;
-  for (const s of [1, -1]) {           // 0 = leva (+x), 1 = desna
-    const g = new THREE.Group();
-    inner.add(g);
-    gear.push(mesh(skiGeo, M.skis, g), mesh(new THREE.BoxGeometry(0.066, 0.035, 0.34), M.dark, g, 0, 0.05, -0.02));
-    gear.push(mesh(new THREE.BoxGeometry(0.074, 0.05, 0.09), M.jacket, g, 0, 0.07, 0.17), mesh(new THREE.BoxGeometry(0.074, 0.075, 0.1), M.jacket, g, 0, 0.08, -0.19));
-    gear.push(mesh(new THREE.BoxGeometry(0.05, 0.004, 0.42), M.dark, g, 0, 0.034, 0.52), mesh(new THREE.BoxGeometry(0.05, 0.004, 0.34), M.dark, g, 0, 0.034, -0.55));
-    for (const y of [0.14, 0.2, 0.27]) mesh(new THREE.BoxGeometry(0.135, 0.018, 0.05), M.poles, g, 0, y, 0.055 - y * 0.12);
-    mesh(cap(0.058, 0.17), M.boot, g, 0, 0.115, 0.03).rotation.x = Math.PI / 2;
-    mesh(cap(0.066, 0.16), M.boot, g, 0, 0.22, -0.015).rotation.x = 0.22;
-    skis.push(g);
-    const thigh = new THREE.Group(), shin = new THREE.Group();
-    inner.add(thigh, shin);
-    mesh(cap(0.092, 0.25), M.pants, thigh, 0, -0.21, 0, 1, 1, 1.08);
-    mesh(cap(0.074, 0.24), M.pants, shin, 0, -0.19, 0);
-    mesh(new THREE.CylinderGeometry(0.083, 0.098, 0.16, 12), M.pants, shin, 0, -0.31, 0);
-    mesh(new THREE.BoxGeometry(0.02, 0.3, 0.075), M.jacket, thigh, s * 0.088, -0.21, 0);
-    mesh(new THREE.SphereGeometry(0.083, 12, 8), M.pants, shin, 0, 0, 0.008);
-    legs.push({ thigh, shin, s });
-  }
-  // medenica in trup
-  const pelvis = new THREE.Group();
-  inner.add(pelvis);
-  mesh(cap(0.13, 0.1), M.pants, pelvis, 0, 0.0, 0, 1.15, 0.85, 0.95).rotation.z = Math.PI / 2;
-  const torso = new THREE.Group();
-  torso.position.y = 0.06;
-  pelvis.add(torso);
-  mesh(cap(0.165, 0.24), M.jacket, torso, 0, 0.24, 0, 1.12, 1, 0.86);
-  mesh(cap(0.172, 0.04), M.jacket2, torso, 0, 0.06, 0, 1.1, 0.75, 0.88);
-  mesh(cap(0.1, 0.2), M.jacket2, torso, 0, 0.4, -0.005, 1, 1, 1).rotation.z = Math.PI / 2;
-  mesh(cap(0.07, 0.03), M.jacket2, torso, 0, 0.5, 0.01);
-  mesh(new THREE.CylinderGeometry(0.185, 0.2, 0.13, 16), M.jacket, torso, 0, 0.0, 0, 1.08, 1, 0.86);                 // spodnji rob bunde
-  mesh(new THREE.TorusGeometry(0.085, 0.032, 8, 16), M.jacket, torso, 0, 0.53, 0.012).rotation.x = Math.PI / 2;        // ovratnik
-  mesh(new THREE.BoxGeometry(0.012, 0.42, 0.012), M.poles, torso, 0, 0.25, 0.146);                                    // zadrga
-  mesh(cap(0.1, 0.17), M.jacket2, torso, 0, 0.27, -0.175, 1.15, 1, 0.72);                                             // nahrbtnik
-  mesh(new THREE.BoxGeometry(0.17, 0.1, 0.05), M.jacket, torso, 0, 0.2, -0.245);
-  for (const s of [1, -1]) mesh(new THREE.BoxGeometry(0.032, 0.36, 0.02), M.dark, torso, s * 0.105, 0.29, 0.135, 1, 1, 1).rotation.x = -0.08;
-  const head = new THREE.Group();
-  head.position.set(0, 0.63, 0.03);
-  torso.add(head);
-  mesh(new THREE.SphereGeometry(0.1, 14, 10), M.skin, head, 0, -0.02, 0.015);
-  mesh(new THREE.SphereGeometry(0.132, 18, 12, 0, TAU, 0, Math.PI * 0.62), M.helmet, head, 0, 0.015, -0.01, 1, 1.05, 1.1);
-  mesh(new THREE.SphereGeometry(0.115, 14, 8, 0, Math.PI, Math.PI * 0.36, Math.PI * 0.26), M.goggles, head, 0, -0.005, 0.028, 1.02, 1, 1.05);
-  mesh(new THREE.TorusGeometry(0.139, 0.012, 6, 24), M.dark, head, 0, 0.0, -0.01).rotation.x = Math.PI / 2 - 0.12;             // trak očal
-  mesh(cap(0.05, 0.06), M.jacket2, head, 0, -0.085, 0.05, 1, 0.8, 0.9).rotation.z = Math.PI / 2;                               // rutica
-  for (const s of [1, -1]) {
-    const shoulder = new THREE.Group(), elbow = new THREE.Group(), hand = new THREE.Group();
-    shoulder.position.set(s * 0.2, 0.41, 0);
-    torso.add(shoulder);
-    mesh(cap(0.062, 0.2), M.jacket, shoulder, 0, -0.13, 0);
-    elbow.position.y = -0.28;
-    shoulder.add(elbow);
-    mesh(cap(0.052, 0.18), M.jacket, elbow, 0, -0.12, 0);
-    hand.position.y = -0.27;
-    elbow.add(hand);
-    mesh(cap(0.05, 0.04), M.dark, hand);
-    mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.07, 10), M.dark, hand, 0, 0.055, 0);
-    mesh(new THREE.SphereGeometry(0.078, 12, 9), M.jacket2, shoulder, 0, -0.01, 0);
-    const pole = new THREE.Group();
-    hand.add(pole);
-    mesh(new THREE.CylinderGeometry(0.009, 0.006, 1.12, 6), M.poles, pole, 0, -0.5, 0);
-    mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.008, 10), M.dark, pole, 0, -0.98, 0);
-    arms.push({ shoulder, elbow, hand, pole, s }); gear.push(pole);
-  }
-  // kozarec in sendvič za postanek na Plaži
-  const cup = new THREE.Group(), food = new THREE.Group(), H = arms[1].hand;
-  mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.11, 14), M.helmet, cup, 0, -0.02, 0.075); mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.006, 14), mat(0x7a3b1c, 0.3), cup, 0, 0.033, 0.075);
-  mesh(new THREE.SphereGeometry(0.066, 14, 8, 0, TAU, 0, Math.PI / 2), mat(0xc98436, 0.7), food, 0, 0.0, 0.09); mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 14), mat(0x4e7a34, 0.8), food, 0, -0.006, 0.09); mesh(new THREE.CylinderGeometry(0.064, 0.06, 0.03, 14), mat(0x5a2f1b, 0.8), food, 0, -0.03, 0.09); mesh(new THREE.CylinderGeometry(0.064, 0.056, 0.026, 14), mat(0xc98436, 0.7), food, 0, -0.058, 0.09);
-  H.add(cup, food); cup.visible = food.visible = false;
-  cup.rotation.x = food.rotation.x = 1.75;
-  return { gear, props: { cup, food }, root, tilt, body, inner, skis, legs, pelvis, torso, head, arms, materials: M };
-}
-
+/* @SKIER@ */
 const _ikY = new THREE.Vector3(), _ikZ = new THREE.Vector3(), _ikX = new THREE.Vector3();
 /** Ud od A do B (geometrija kaže v −y), koleno gleda proti "pole" */
 function poseLimb(o, A, B, pole, len) {
@@ -1075,7 +989,7 @@ class SkiMode {
     this.opts = opts;
     this.active = false;
     this.input = new SkiInput();
-    this.skier = null;
+    this.skier = null; this._ghG = null; this._bib = undefined;
     this.course = null;
     this.state = "idle";
     this._hud = {};
@@ -1148,7 +1062,7 @@ class SkiMode {
     this.patch = new SnowPatch(w, this.surface, this.tracks);
     this.patch.coarse = this._coarseGy; this._conditions(true);
     this.root.add(this.patch.group);
-    this.ribbon = new TrackRibbon(this.surface, this.root, this.patch.uSki);
+    this.ribbon = new TrackRibbon(this.surface, this.root, this.patch.uSki, this.tracks ? this.tracks.L : 1);
     this.forest = new NearForest(w, this.surface);
     this.root.add(this.forest.group);
     this.air = new SpeedAir(high ? 420 : 240);
@@ -1157,14 +1071,14 @@ class SkiMode {
     const Pool = w.spray.constructor;
     this.snowFx = new Pool(high ? 3600 : 1800, w.tex.dot, { color: 0xffffff });
     this.snowFx.material.uniforms.uScale = w.spray.material.uniforms.uScale;
-    this.snowFx.material.uniforms.uBright.value = 1.7;
+    this.snowFx.material.uniforms.uBright.value = 1.16;
     this.root.add(this.snowFx.points);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: w.tex.dot, color: 0x2b2f5c, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
     this.blob.renderOrder = 4;
     this.root.add(this.blob);
 
     this.skier = buildSkier(typeof this.opts.colors === "function" ? this.opts.colors() : this.opts.colors);
-    this.skier.root.scale.setScalar(1.12);
+    this.skier.root.scale.setScalar(1.12); this.envT = snowEnv(w); sprayLook(this.snowFx);
     this.root.add(this.skier.root);
     this.seat = new THREE.Mesh(merge([
       placed(new THREE.BoxGeometry(1.9, 0.08, 0.5), 0x20262e, 0, 0.5, -0.12), placed(new THREE.BoxGeometry(1.9, 0.5, 0.07), 0x20262e, 0, 0.8, -0.38),
@@ -1286,21 +1200,16 @@ class SkiMode {
     return [placed(new THREE.CylinderGeometry(0.035, 0.045, h, 6), color, x, y + h / 2, z), placed(tri, color, x, y + h - 0.6, z, 0, yaw, 0)];
   }
 
-  /** Barvna črta na snegu (kot na pravih tekmah) */
-  _dye(x0, z0, x1, z1, w, color, opacity) {
-    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1)), v = [], ix = [];
-    const l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l * w / 2, nz = (x1 - x0) / l * w / 2;
-    for (let i = 0; i <= n; i++) {
-      const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n);
-      for (const s of [-1, 1]) v.push(x + nx * s, this._groundY(x + nx * s, z + nz * s) + 0.09, z + nz * s);
-      if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k - 1, k + 1, k); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
-    g.setIndex(ix);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }));
-    m.renderOrder = 4;
-    return m;
+  /** Barvna črta na snegu (kot na pravih tekmah): razpršena barva, ki jo sneg delno vpije; pts = [[x, z] …] */
+  _dye(x0, z0, x1, z1, w, color, opacity) { return this._dyeLine([[x0, z0], [x1, z1]], w, color, opacity); }
+  _dyeLine(pts, w, color, opacity) {
+    const v = [], u = [], ix = []; let L = 0, k = 0; w *= 1.5;
+    for (let q = 0; q < pts.length - 1; q++) { const [x0, z0] = pts[q], [x1, z1] = pts[q + 1], l = Math.hypot(x1 - x0, z1 - z0) || 1, n = Math.max(1, Math.ceil(l)), nx = -(z1 - z0) / l * w / 2, nz = (x1 - x0) / l * w / 2;
+      for (let i = q ? 1 : 0; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); for (const s of [-1, 1]) { v.push(x + nx * s, this._groundY(x + nx * s, z + nz * s) + 0.045, z + nz * s); u.push(s, L + l * i / n); } if (k) { const a = k * 2; ix.push(a - 2, a - 1, a, a - 1, a + 1, a); } k++; } L += l; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2)); g.setAttribute("normal", new THREE.Float32BufferAttribute(v.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix);
+    const M = new THREE.MeshStandardMaterial({ color, roughness: 0.85, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10, defines: { USE_UV: "" } });
+    M.onBeforeCompile = (sh) => { sh.uniforms.uGr = { value: snowGrain() }; sh.fragmentShader = "uniform sampler2D uGr;\n" + sh.fragmentShader.replace("#include <map_fragment>", "{ float n = texture2D(uGr, vec2(vUv.x * 0.09, vUv.y * 0.31)).b, m = texture2D(uGr, vec2(vUv.x * 0.02, vUv.y * 0.043)).b; diffuseColor.a *= (1.0 - smoothstep(0.35, 1.0, abs(vUv.x) + (0.5 - n) * 0.5)) * (0.55 + 0.7 * m); }"); };
+    M.customProgramCacheKey = () => "dye-v2"; const m = new THREE.Mesh(g, M); m.renderOrder = 4; m.receiveShadow = true; return m;
   }
 
   _buildPark() {
@@ -1381,7 +1290,7 @@ class SkiMode {
     this.piste = p;
     this.free = false;
     const L = p.length, kind = this._raceKind(p), cupOn = !!(this.world._cup && this.world._cup.p === p), step = cupOn ? 27 : { slalom: 44, gs: 56, downhill: 66 }[kind], half = Math.min(p.width * 0.24, { slalom: 5, gs: 5.8, downhill: 6.8 }[kind]), amp = Math.min(p.width * 0.15, { slalom: 3.6, gs: 5, downhill: 6.2 }[kind]);
-    const grp = new THREE.Group(), gates = [];
+    const grp = new THREE.Group(), gates = [], gl = [];
     let side = 1;
     for (let a = along + step * 1.1; a < L - (cupOn ? 32 : 45); a += step) {
       const pt = this._pointAt(a);
@@ -1392,13 +1301,10 @@ class SkiMode {
       if (busy(off)) { const c = [0.5, -0.4, -1, 1.5, -1.6].map((k) => clamp(base + side * amp * k, -p.width * 0.36, p.width * 0.36)).find((o) => !busy(o)); if (c === undefined) continue; off = c; }
       if (this.course.kickers.some((k) => Math.hypot(k.x - pt.x - pt.nx * off, k.z - pt.z - pt.nz * off) < 12)) off = -off * 0.6;
       const x = pt.x + pt.nx * off, z = pt.z + pt.nz * off, col = side > 0 ? 0xe02440 : 0x1d5cff;
-      const parts = [];
-      for (const s of [-1, 1]) parts.push(...this._flag(x + pt.nx * s * half, z + pt.nz * s * half, col, 1.7, Math.atan2(pt.nx, pt.nz) + (s > 0 ? 0 : Math.PI)));
-      const m = new THREE.Mesh(merge(parts), this._vcMat);
-      m.castShadow = true;
+      for (const s of [-1, 1]) gl.push({ x: x + pt.nx * s * half, z: z + pt.nz * s * half, col, i: gates.length, kind, yaw: Math.atan2(pt.nx, pt.nz) + (s > 0 ? 0 : Math.PI) });
       const d = this._dye(x - pt.nx * half, z - pt.nz * half, x + pt.nx * half, z + pt.nz * half, 0.34, col, 0.62);
-      grp.add(m, d);
-      gates.push({ x, z, tx: pt.tx, tz: pt.tz, nx: pt.nx, nz: pt.nz, half, along: a, done: false, side: null, mesh: m, dye: d });
+      grp.add(d);
+      gates.push({ x, z, tx: pt.tx, tz: pt.tz, nx: pt.nx, nz: pt.nz, half, along: a, done: false, side: null, dye: d });
       side = -side;
     }
     const e = this._pointAt(L - 14), hw = Math.min(9, p.width * 0.4);
@@ -1406,11 +1312,12 @@ class SkiMode {
     const fp = [];
     for (const s of [-1, 1]) for (const o of [0, 1.6]) fp.push(...this._flag(e.x + e.nx * s * hw + e.tx * o, e.z + e.nz * s * hw + e.tz * o, 0xe02440, 2.6, Math.atan2(e.nx, e.nz)));
     grp.add(new THREE.Mesh(merge(fp), this._vcMat));
+    const gm = buildGates(gl, (a, b) => this.gy(a, b), this.envT); grp.add(gm.mesh);
     this.root.add(grp);
     let best = null;
     try { best = (JSON.parse(localStorage.getItem("skiresort1.splits") || "{}")[`${this.d.id}/${p.data.name}`]) || null; } catch (err) { /* brez shrambe */ }
     this.course.gates = gates;
-    this.race = { p, kind, along, grp, t: 0, missed: 0, passed: 0, next: 0, splits: [], best: cupOn ? null : best, ref: Math.round((cupOn ? this.world._cup.c.ref || 22 : this._refTime(p, along)) * (this.cond ? this.cond.t : 1) * 10) / 10 };
+    this.race = { p, kind, along, grp, gm, t: 0, missed: 0, passed: 0, next: 0, splits: [], best: cupOn ? null : best, ref: Math.round((cupOn ? this.world._cup.c.ref || 22 : this._refTime(p, along)) * (this.cond ? this.cond.t : 1) * 10) / 10 };
     this.world.skiRacing = true;
     this.score = 0; this.penalty = 0; this.trickLog = []; this.topSpeed = 0; this.totalAir = 0;
     for (const m of this.markers) m.group.visible = false;
@@ -1421,6 +1328,7 @@ class SkiMode {
   }
 
   _markNext() {
+    if (this.race.gm) this.race.gm.next(this.race.next);
     this.course.gates.forEach((g, i) => { g.dye.material.opacity = i === this.race.next ? 0.95 : g.done ? 0.18 : 0.5; });
   }
 
@@ -1428,7 +1336,7 @@ class SkiMode {
     const r = this.race;
     if (!r) return;
     this.root.remove(r.grp);
-    r.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== this._vcMat) o.material.dispose(); });
+    r.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); if (o.material && o.material !== this._vcMat) o.material.dispose(); });
     this.course.gates = [];
     this.race = null; this.world.skiRacing = false;
     this.free = true;
@@ -1465,13 +1373,15 @@ class SkiMode {
     if (this._trackAcc < step) return;
     const side = Math.abs(Math.sin(this.slip)) * this._trackAcc * 1.9;   // širina pometenega pasu
     this._trackAcc = 0;
-    const ld = Math.abs(this.lean);
+    const ld = Math.abs(this.lean), tn = Math.sign(this.lean), sk = Math.abs(this.slip), hard = 1 - this.icy * 0.8, cs = this.cond ? this.cond.sink : 0;
     for (const s of [1, -1]) {
-      const outer = s * this.lean < 0 ? 1 : 0;
-      const press = powder ? clamp((this.sink || 0.06) * 2.6 + 0.1, 0.2, 0.5) : clamp((0.024 + ld * (outer ? 0.075 : 0.035) + Math.abs(this.slip) * 0.04) * (1 - this.icy * 0.85) + (this.cond ? this.cond.sink * 1.5 : 0), 0.006, 0.24);
-      const w = Math.max(powder ? 0.15 : 0.11, side + 0.05), st = this.stance;
-      const lead = outer ? 0 : 0.12 * ld;
-      this.tracks.stamp(this.pos.x + fz * s * st + fx * lead, this.pos.z - fx * s * st + fz * lead, fx, fz, 0.85, w, press);
+      const outer = s * this.lean < 0 ? 1 : 0, st = this.stance, lead = outer ? 0 : 0.12 * ld, X = this.pos.x + fz * s * st + fx * lead, Z = this.pos.z - fx * s * st + fz * lead;
+      if (powder) { this.tracks.stamp(X, Z, fx, fz, 0.85, Math.max(0.15, side + 0.05), clamp((this.sink || 0.06) * 2.6 + 0.1, 0.2, 0.5), 0, 0.5); continue; }
+      if (sk < 0.14 || side < 0.05) {
+        // drsna ploskev zgladi rebra, robnik zareže ozko zarezo in vrže sneg navzven
+        const cut = clamp((0.02 + ld * (outer ? 0.2 : 0.11)) * hard + cs * 1.5, 0.008, 0.26), off = 0.03 * tn * Math.min(1, ld * 4), w = 0.052 + (1 - Math.min(1, ld * 3)) * 0.026;
+        this.tracks.stamp(X, Z, fx, fz, 0.85, 0.068, 0.012 * hard + cs, 0, 0.95); this.tracks.stamp(X + fz * off, Z - fx * off, fx, fz, 0.85, w * 1.9, cut, -tn, 0.5);
+      } else this.tracks.stamp(X, Z, fx, fz, 0.85, Math.max(0.12, side + 0.06), clamp((0.05 + sk * 0.07 + ld * 0.05) * hard + cs * 1.5, 0.02, 0.24), -tn, 1);
     }
     // v globokem snegu telo in čevlji potegnejo skupni jarek z nasutima robovoma
     if (powder) this.tracks.stamp(this.pos.x - fx * 0.2, this.pos.z - fz * 0.2, fx, fz, 0.8, 0.62 + side + ld * 0.22, clamp((this.sink || 0.06) * 1.25, 0.05, 0.22));
@@ -1661,8 +1571,10 @@ class SkiMode {
     this.forest.update(this.pos.x, this.pos.z);
     this._animateSkier(dt, inp);
     if (this.tracks) this.tracks.flush(this.pos.x, this.pos.z);
+    { const N = this.world.night || 0, nr = this.live ? 65 : 0; if (this._bib !== nr) { this._bib = nr; this.skier.race(nr); } if (this.envT) this.skier.env(this.envT, lerp(0.62, 0.05, N)); if (this.race && this.race.gm) { this.race.gm.tick(dt); this.race.gm.t.uE.value = lerp(1, 0.3, N); } this.snowFx.material.uniforms.uBright.value = lerp(1.16, 0.4, N); }
     this.snowFx.update(dt, 0.4, 0.2);
-    if (this.state === "eat") { this._eatPose(); this._eatCam(dt); } else if (this.state === "rescue") this._rescueCam(dt); else this._updateCamera(dt);
+    if (this.state === "eat") this._eatPose(); this.skier.flesh();
+    if (this.state === "eat") { this._eatCam(dt); } else if (this.state === "rescue") this._rescueCam(dt); else this._updateCamera(dt);
     this.air.update(this.world.camera, this.vel, this.state === "run" ? 0.85 * clamp((this.vel.length() - 4) / 11, 0, 1) : 0);
     this.rush.update(this, dt);
     this._updateHud(dt);
@@ -2080,6 +1992,7 @@ class SkiMode {
       const dx = pos.x - g.x, dz = pos.z - g.z, a = dx * g.tx + dz * g.tz, l = dx * g.nx + dz * g.nz;
       if (a >= 0) {
         g.done = true;
+        if (r.gm && this.pos.y - this._groundY(pos.x, pos.z) < 1.6) for (const q of [-1, 1]) if (l * q > g.half - 0.65 && l * q < g.half + 1.7) r.gm.hit(g.x + g.nx * g.half * q, g.z + g.nz * g.half * q, this.yaw);
         const i = r.next++;
         if (Math.abs(l) <= g.half + 0.3) {
           r.passed++;
@@ -2671,7 +2584,7 @@ class SkiMode {
       });
     }
     this.root = null;
-    this.skier = null;
+    this.skier = null; this._ghG = null; this._bib = undefined;
     this.course = null;
     this._obstacleGrid = null;
     this._setUiMode(false);

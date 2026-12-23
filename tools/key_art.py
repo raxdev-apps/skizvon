@@ -37,7 +37,7 @@ def save(a, name, w, q, rng):
     cv2.imwrite(O + name, (np.clip(a, 0, 1)[:, :, ::-1] * 255 + .5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q]); print(name, a.shape, os.path.getsize(O + name) // 1024, 'k')
 if __name__ == '__main__':
     r = np.random.default_rng(7)
-    a = grade(cv2.imread(D + '/HP.png')); a = powder(a, [(.43, .655, .30, -.05, 1), (.50, .66, .34, -.04, 1), (.40, .635, -.22, -.03, .35)], r, 1500, .55, .0042); a = flakes(a, r, 230); save(a, 'hero-p.webp', 1200, 84, r)
-    a = grade(cv2.imread(D + '/HL.png'), (1.0, .0)); a = powder(a, [(.335, .70, .20, -.05, 1), (.31, .70, .22, -.04, .9), (.29, .67, -.12, -.03, .3)], r, 1500, .5, .0026); a = flakes(a, r, 260); save(a, 'hero-l.webp', 1920, 82, r)
+    a = grade(cv2.imread(D + '/HP.png'), k=.42); a = powder(a, [(.30, .690, -.26, -.05, 1), (.38, .690, -.24, -.04, .8), (.36, .685, .16, -.03, .3)], r, 1500, .55, .0042); a = flakes(a, r, 230); save(a, 'hero-p.webp', 1200, 84, r)
+    a = grade(cv2.imread(D + '/HL.png'), (1.0, .0), .42); a = powder(a, [(.335, .475, .17, -.05, 1), (.375, .475, .19, -.04, .9), (.33, .46, -.10, -.03, .3)], r, 1500, .5, .0026); a = flakes(a, r, 260); save(a, 'hero-l.webp', 1920, 82, r)
     for f, n in (('s_b1', 'build'), ('s_s6', 'ski'), ('s_p0', 'plaza')):
-        im = cv2.imread(f'{D}/{f}.jpg'); h, w = im.shape[:2]; save(grade(im[int(h * .1):int(h * .9)], (1.0, 0), .7), n + '.webp', 960, 80, r)
+        im = cv2.imread(f'{D}/{f}.jpg'); h, w = im.shape[:2]; save(grade(im[int(h * .1):int(h * .9)], (1.0, 0), .3 if n == 'ski' else .7), n + '.webp', 960, 80, r)

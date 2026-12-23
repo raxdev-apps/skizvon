@@ -3,7 +3,7 @@ const r=(f)=>fs.readFileSync("src/"+f,"utf8"), put=(s,k,v)=>{ if(!s.includes(k))
 const data=put(r("data.js"),"/* @KRVAVEC_MAP@ */",r("map_krvavec.js"));
 const world=put(r("world3d.js"),"/* @WORLD_BUILD@ */",r("world_build.js")+r("plaza.js")+r("houses.js")+r("stations.js")+r("slope.js")+r("life.js")+r("guns_world.js")+r("weekend.js"));
 const main=put(put(r("main.js"),"/* @BUILD_UI@ */",r("build_ui.js")+r("rx.js")+r("look.js")+r("goals.js")+r("advice.js")+r("guns_ui.js")+r("patrol_ui.js")+r("live_ui.js")),"/* @RADIO@ */",r("radio.js")).replace("/* @INTRO@ */",()=>r("intro.js")).replace("/* @MAP@ */",()=>r("map_view.js").replace("/* @PAN@ */",()=>r("map_cam.js")));
-let js='import * as THREE from "three";\n'+[data,r("terrain.js"),r("sim.js"),world,put(put(r("ski3d.js"),"/* @STAMINA@ */",r("stamina.js")),"/* @SNOW@ */",r("snow.js")+r("rescue.js")+r("snowcat.js")+r("patrol.js")+r("live.js")),main].join("\n");
+let js='import * as THREE from "three";\n'+[data,r("terrain.js"),r("sim.js"),world,put(put(put(r("ski3d.js"),"/* @SKIER@ */",r("skier_model.js")+r("snow_gfx.js")),"/* @STAMINA@ */",r("stamina.js")),"/* @SNOW@ */",r("snow.js")+r("rescue.js")+r("snowcat.js")+r("patrol.js")+r("live.js")),main].join("\n");
 fs.mkdirSync("dist",{recursive:true}); js=funny(js); fs.writeFileSync("src/.all.js",js);
 fs.writeFileSync("src/.all.css",["barlow/400","barlow/500","barlow/600","barlow/700","barlow-condensed/700","barlow-condensed/600","barlow-condensed/600-italic"].map(f=>`@import "@fontsource/${f}.css";`).join("\n")+"\n"+r("app.css"));
 await esbuild.build({entryPoints:{app:"src/.all.js"},bundle:true,format:"esm",minify:!process.argv.includes("dev"),outdir:"dist",target:"es2020",logLevel:"warning"});

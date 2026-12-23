@@ -3650,11 +3650,11 @@ class World3D {
     const look = this.skiLook, lk = look ? clamp(1 - cloud * 0.8, 0, 1) * smoothstep(-2, 6, sun.elevDeg) : 0;
     if (lk > 0.05) {
       lightDir = look.dir;
-      this.sun.color.lerp(_c.set(0xffe3bf), 0.85 * lk);
-      this.sun.intensity = lerp(this.sun.intensity, 3.7, lk);
-      this.hemi.color.lerp(_c.set(0xa3b6e8), 0.85 * lk);
-      this.hemi.groundColor.lerp(_c.set(0x97a3c4), 0.8 * lk);
-      this.hemi.intensity = lerp(this.hemi.intensity, 1.0, lk);
+      this.sun.color.lerp(_c.set(0xfff0dc), 0.85 * lk);
+      this.sun.intensity = lerp(this.sun.intensity, 3.95, lk);
+      this.hemi.color.lerp(_c.set(0x9cbdf6), 0.85 * lk);
+      this.hemi.groundColor.lerp(_c.set(0xa4b8e0), 0.8 * lk);
+      this.hemi.intensity = lerp(this.hemi.intensity, 0.98, lk);
       if (this.terrainUniforms) this.terrainUniforms.uSunDirView.value.copy(lightDir).transformDirection(this.camera.matrixWorldInverse);
       fogC.lerp(_c.set(0xc3cfe8), 0.5 * lk);
     }
@@ -3687,7 +3687,7 @@ class World3D {
     if (this.renderer) this.renderer.toneMappingExposure = pal.exp * (1 - cloud * 0.08);
     if (this.bloomPass) {
       this.bloomPass.strength = (0.22 + N * 0.6) * (W.bloom !== undefined ? 0.6 + W.bloom * 0.4 : 1);
-      this.bloomPass.threshold = lerp(look ? 1.35 : 1.02, 0.62, N);
+      this.bloomPass.threshold = lerp(look ? 2.1 : 1.02, 0.62, N);
       if (look && N < 0.3) this.bloomPass.strength = 0.1;
     }
 
