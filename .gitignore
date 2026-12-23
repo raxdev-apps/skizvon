@@ -1,0 +1,4 @@
+node_modules
+dist
+src/.all*
+data/*.npz

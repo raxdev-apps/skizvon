@@ -1,0 +1,142 @@
+/* =====================================================================
+   ŽIVLJENJE: koncert na Plaži, Pokal na Poligonu, smučarska šola s trakom
+   ===================================================================== */
+const CUP_PISTE = "Poligon FIS";
+Object.assign(World3D.prototype, {
+  /** f = { gig: bool, cup: null | { id, field:[{n,k}], ref } } */
+  setFest(f) {
+    if (!this.d || !this.d.core) return;
+    const gig = !!(f && f.gig && this.plaza && this.plaza.level > 2), cup = f && f.cup && this.pistes.has(f.cup.id) ? f.cup : null;
+    if (this._gig && (!gig || this._gig.pl !== this.plaza)) this._killLife("_gig");
+    if (gig && !this._gig) this._buildGig();
+    if (this._cup && (!cup || this._cup.seed !== cup.seed || this._cup.p !== this.pistes.get(cup.id))) this._killLife("_cup");
+    if (cup && !this._cup) this._buildCup(cup);
+    const sp = [...this.pistes.values()].find((p) => p.data.name === "Luža" && !(p.data && p.data.wip));
+    if (this._school && this._school.p !== sp) this._killLife("_school");
+    if (sp && !this._school) this._buildSchool(sp);
+  },
+  _killLife(k) { const o = this[k]; if (!o) return; this.root.remove(o.g); o.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && m.userData.own) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } if (m.isInstancedMesh) m.dispose(); }); this[k] = null; },
+  _lifePeople(n, geo, seed, kid) {
+    const m = new THREE.InstancedMesh(geo, this.mats.vc, n), r = mulberry32(seed); m.frustumCulled = false; m.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled);
+    for (let i = 0; i < n; i++) m.setColorAt(i, _c.set(kid ? [0xffd23f, 0xff7a2f, 0x37c8f0, 0xff5fa2, 0x8bd450][i % 5] : JACKETS[Math.floor(r() * JACKETS.length)])); return m;
+  },
+  _lifeSign(text, bg, fg, w, h, glow = 0.12) { const t = signTex(text, bg, fg, 512, Math.max(40, Math.round((512 * h) / w)), 90), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: glow, side: THREE.DoubleSide })); m.userData.own = true; return m; },
+
+  /* --- koncert --- */
+  _buildGig() {
+    const G = new THREE.Group(), pl = this.plaza, Y = (x, z) => coreSmooth(this.d.core, x, z), rng = mulberry32(515), yaw = PLZ.rot + Math.PI, at = (lx, lz, y = 0) => { const [x, z] = plzAt(lx, lz); return [x, Y(x, z) + y, z]; };
+    const base = at(0, 33)[1];
+    // zasedba: pevka, kitarist, basist, bobnar
+    const guitar = (c) => [P(Box(0.42, 0.34, 0.1), c, 0.02, 1.0, 0.27, 0, 0, 0.35), P(Box(0.86, 0.07, 0.05), 0x3a2618, 0.56, 1.2, 0.27, 0, 0, 0.35), P(Box(0.16, 0.1, 0.06), 0x15171c, 1.02, 1.37, 0.27, 0, 0, 0.35)];
+    const mic = [P(Cyl(0.02, 0.02, 1.5, 6), 0x9aa0a8, 0, 0.75, 0.42), P(Cyl(0.22, 0.22, 0.04, 10), 0x22252a, 0, 0.02, 0.42), P(Sph(0.06, 8, 6), 0x22252a, 0, 1.52, 0.4)];
+    const drums = [P(Cyl(0.42, 0.42, 0.45, 16), 0xb3202a, 0, 0.45, 0.85, Math.PI / 2, 0, 0), P(Cyl(0.41, 0.41, 0.46, 16), 0xf4f4f4, 0, 0.45, 0.86, Math.PI / 2, 0, 0, 0.92, 1, 0.92), P(Cyl(0.24, 0.24, 0.22, 12), 0xb3202a, -0.42, 0.95, 0.6), P(Cyl(0.24, 0.24, 0.22, 12), 0xb3202a, 0.42, 0.95, 0.6), P(Cyl(0.32, 0.3, 0.02, 14), 0xe2b63a, -0.85, 1.3, 0.55, 0.2, 0, 0.1), P(Cyl(0.32, 0.3, 0.02, 14), 0xe2b63a, 0.85, 1.35, 0.55, 0.2, 0, -0.1), P(Cyl(0.02, 0.02, 1.3, 5), 0x9aa0a8, -0.85, 0.65, 0.55), P(Cyl(0.02, 0.02, 1.35, 5), 0x9aa0a8, 0.85, 0.67, 0.55)];
+    const men = [[-0.3, 30.6, 0xd81f5c, mic], [-3, 31.4, 0x1c1f26, guitar(0xe07a1f)], [2.9, 31.4, 0x27476b, guitar(0x1f8fd0)], [0, 34, 0x2b2b2b, drums]].map(([lx, lz, col, gear], i) => {
+      const g = new THREE.Group(), body = guestGeo(), c = body.attributes.color; _c.set(col); for (let k = 0; k < c.count; k++) if (c.getX(k) > 0.98 && c.getY(k) > 0.98) c.setXYZ(k, _c.r, _c.g, _c.b);
+      for (const geo of [body, headGeo(), mergeGeos(gear)]) g.add(new THREE.Mesh(geo, this.mats.vc)); const [x, , z] = at(lx, lz); g.position.set(x, base + 1.1, z); g.rotation.y = yaw; g.scale.setScalar(1.12); G.add(g); return { g, y: base + 1.1, i };
+    });
+    const title = this._lifeSign("V ŽIVO · NJAMICE BAND", "#12071f", "#ffd45c", 10.6, 1.25, 0.9); { const [x, , z] = at(0, 29.75); title.position.set(x, base + 7.65, z); title.rotation.y = yaw; } G.add(title);
+    // zaslon v ozadju
+    const u = { uT: { value: 0 } }, scr = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 4.3), new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 v; uniform float uT; void main(){ vec2 p = v * vec2(26., 11.), c = fract(p) - .5; vec2 i = floor(p); float b = floor(uT * 2.133); float h = fract(sin(i.x * 12.9 + b * 3.7) * 43758.5) * 11.; float bar = step(i.y, h * (.55 + .45 * exp(-fract(uT * 2.133) * 3.))); vec3 a = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + i.x / 26. + uT * .08)); gl_FragColor = vec4(mix(vec3(.03, .01, .07), a * 1.7, bar) * smoothstep(.5, .3, length(c)), 1.); }" }));
+    scr.userData.own = true; { const [x, , z] = at(0, 35.3); scr.position.set(x, base + 3.55, z); scr.rotation.y = yaw; } G.add(scr);
+    // množica pod odrom in ob ograji
+    const n = { 2500: 60, 7000: 130, 14000: 220, 24000: 280 }[this.q.trees] || 130, who = [];
+    for (let i = 0; i < n; i++) { const wide = i > n * 0.62, lx = wide ? (rng() < 0.5 ? -1 : 1) * (12.6 + rng() * 9) : (rng() - 0.5) * 20, lz = wide ? 12 + rng() * 19 : 27.6 - Math.pow(rng(), 1.3) * 13, p = at(lx, lz); who.push({ x: p[0], y: p[1], z: p[2], a: PLZ.rot + Math.atan2(-lx, 31 - lz), ph: rng() * 6.28, h: 0.92 + rng() * 0.16, j: 0.5 + rng() * 0.5 }); }
+    const a = this._lifePeople(n, guestGeo(), 91), b = this._lifePeople(n, headGeo(), 92); G.add(a, b);
+    // konfeti in ognjemet
+    const N = 840, pos = new Float32Array(N * 3), col = new Float32Array(N * 3), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    const fw = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.4, map: sparkTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); fw.frustumCulled = false; fw.userData.own = true; fw.visible = false; G.add(fw);
+    this.root.add(G); this._gig = { g: G, pl, men, who, a, b, u, title, fw, sh: Array.from({ length: 6 }, (_, i) => ({ t: -i * 0.55, x: 0, y: 0, z: 0 })), at, base };
+  },
+
+  /* --- pokal --- */
+  _buildCup(c) {
+    const p = this.pistes.get(c.id), G = new THREE.Group(), gy = this.gy, parts = [], L = p.length, along0 = Math.min(34, L * 0.15);
+    const at = (s, off) => { let lo = 0, hi = p.cum.length - 1; s = clamp(s, 0, L); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p.cum[m] < s) lo = m; else hi = m; } const a = p.points[lo], b = p.points[hi], t = (s - p.cum[lo]) / (p.cum[hi] - p.cum[lo] || 1), i0 = p.points[Math.max(0, lo - 2)], i1 = p.points[Math.min(p.points.length - 1, hi + 2)]; let tx = i1.x - i0.x, tz = i1.z - i0.z; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l; return { x: lerp(a.x, b.x, t) - tz * off, z: lerp(a.z, b.z, t) + tx * off, tx, tz }; };
+    const gates = new THREE.Group(), gp = []; let side = 1; const wave = (s) => Math.cos(((s - along0) / 26) * Math.PI) * 4.6 * smoothstep(along0, along0 + 40, s);
+    for (let s = along0 + 26; s < L - 30; s += 26) { side = Math.sign(wave(s)) || side; const q = at(s, wave(s) + side * 1.3), col = side > 0 ? 0xe02440 : 0x1d5cff, y = gy(q.x, q.z), yaw = Math.atan2(q.tx, q.tz); m4gate(gp, q.x, y, q.z, yaw, col); }
+    gates.add(new THREE.Mesh(mergeGeos(gp), this.mats.vc)); G.add(gates);
+    // startna hišica in ciljni lok
+    const S = at(along0 - 6, 0), sy = Math.atan2(S.tx, S.tz), put = (list, q, yaw, dy = 0) => { const g = mergeGeos(list); g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(q.x, gy(q.x, q.z) + dy, q.z)); parts.push(g); };
+    put([P(Box(0.2, 3, 0.2), 0xb5bdc8, -2.2, 1.5, 0), P(Box(0.2, 3, 0.2), 0xb5bdc8, 2.2, 1.5, 0), P(Box(4.9, 0.25, 3), 0xd3222e, 0, 3.1, -1), P(Box(4.8, 0.15, 2.9), 0xf6f8fc, 0, 3.3, -1), P(Box(0.2, 3, 0.2), 0xb5bdc8, -2.2, 1.5, -2.2), P(Box(0.2, 3, 0.2), 0xb5bdc8, 2.2, 1.5, -2.2)], S, sy);
+    const F = at(L - 14, 0), fy = Math.atan2(F.tx, F.tz), hw = Math.min(11, p.width * 0.42);
+    put([P(Cyl(0.55, 0.7, 6, 14), 0xd3222e, -hw, 3, 0), P(Cyl(0.55, 0.7, 6, 14), 0xd3222e, hw, 3, 0), P(Box(hw * 2 + 1.1, 1.5, 0.9), 0xd3222e, 0, 6.3, 0)], F, fy);
+    for (const r of [0, Math.PI]) { const t = this._lifeSign("CILJ · POKAL KRVAVCA", "#d3222e", "#ffffff", hw * 1.8, 1.2, 0.2); t.position.set(F.x - Math.sin(fy + r) * -0.48, gy(F.x, F.z) + 6.3, F.z + Math.cos(fy + r) * 0.48); t.rotation.y = fy + r; G.add(t); }
+    // semafor z vrstnim redom
+    const bc = makeCanvas(512, 384), bt = canvasTexture(bc, true, false), B = at(L - 26, p.width / 2 + 7), board = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.5), new THREE.MeshStandardMaterial({ map: bt, emissive: 0xffffff, emissiveMap: bt, emissiveIntensity: 0.55, roughness: 0.6 })); board.userData.own = true;
+    const by = Math.atan2(-F.tx, -F.tz) + 0.45; board.position.set(B.x, gy(B.x, B.z) + 4.4, B.z); board.rotation.y = by; G.add(board); { const back = new THREE.Mesh(board.geometry.clone(), board.material); back.position.set(B.x - Math.sin(by) * 0.4, board.position.y, B.z - Math.cos(by) * 0.4); back.rotation.y = by + Math.PI; G.add(back); } put([P(Box(6.3, 4.8, 0.3), 0x15171c, 0, 4.4, -0.2), P(Box(0.25, 5, 0.25), 0x8d949b, -2.4, 0.5, -0.2), P(Box(0.25, 5, 0.25), 0x8d949b, 2.4, 0.5, -0.2)], B, by);
+    // gledalci z zastavami ob spodnjem delu
+    const n = { 2500: 50, 7000: 100, 14000: 160, 24000: 200 }[this.q.trees] || 100, who = [], rng = mulberry32(c.seed + 5), flags = [];
+    for (let i = 0; i < n; i++) { const s = L * (0.45 + 0.55 * Math.pow(rng(), 0.6)) - 8, sd = rng() < 0.5 ? -1 : 1, q = at(s, sd * (p.width / 2 + 2 + rng() * 4.5)); if (Math.hypot(q.x - B.x, q.z - B.z) < 5) continue; who.push({ x: q.x, y: gy(q.x, q.z), z: q.z, a: Math.atan2(q.tz * sd, -q.tx * sd) - sd * 0.5, ph: rng() * 6.28, h: 0.92 + rng() * 0.16, s }); if (i % 6 === 0) flags.push(q); }
+    for (const q of flags) { const y = gy(q.x, q.z); for (const [o, col] of [[0.26, 0xf5f7fa], [0, 0x1f4fb4], [-0.26, 0xd3222e]]) parts.push(P(Box(1.4, 0.26, 0.03), col, q.x + 0.7, y + 2.95 + o, q.z));
+      parts.push(P(Box(0.34, 0.42, 0.045), 0xd3222e, q.x + 0.36, y + 3.08, q.z), P(Box(0.28, 0.36, 0.06), 0x1f4fb4, q.x + 0.36, y + 3.09, q.z), P(Cyl(0.001, 0.13, 0.2, 4), 0xffffff, q.x + 0.36, y + 3.04, q.z, 0, 0, 0, 1, 1, 0.3), P(Cyl(0.001, 0.07, 0.12, 4), 0xffffff, q.x + 0.27, y + 3.0, q.z, 0, 0, 0, 1, 1, 0.52), P(Cyl(0.001, 0.07, 0.12, 4), 0xffffff, q.x + 0.45, y + 3.0, q.z, 0, 0, 0, 1, 1, 0.52)); parts.push(P(Cyl(0.025, 0.025, 2.4, 5), 0xd8d0c0, q.x, y + 2, q.z)); }
+    const body = new THREE.Mesh(mergeGeos(parts), this.mats.vc); body.castShadow = true; G.add(body);
+    const a = this._lifePeople(who.length, guestGeo(), c.seed), b = this._lifePeople(who.length, headGeo(), c.seed + 1), run = this._lifePeople(2, skierGeometry(), c.seed + 2); run.setColorAt(0, _c.set(0xe02440)); run.setColorAt(1, _c.set(0x1d5cff)); G.add(a, b, run);
+    this.root.add(G); this._cup = { g: G, p, seed: c.seed, c, at, wave, along0, gates, who, a, b, run, bc, bt, L, n: 0, t: -2, done: [], you: null }; this._cupBoard();
+  },
+  _cupBoard() {
+    const C = this._cup; if (!C) return; const g = C.bc.getContext("2d"), f = (s) => s.toFixed(2).replace(".", ",");
+    g.fillStyle = "#0c1018"; g.fillRect(0, 0, 512, 384); g.fillStyle = "#d3222e"; g.fillRect(0, 0, 512, 58); g.fillStyle = "#fff"; g.textBaseline = "middle"; g.textAlign = "left"; g.font = '700 38px "Barlow Condensed", sans-serif'; g.fillText("POKAL KRVAVCA", 18, 31);
+    const rows = [...C.done]; if (C.you) rows.push({ n: C.youName || "TI", t: C.you, me: 1 }); rows.sort((x, y) => x.t - y.t);
+    rows.slice(0, 6).forEach((r, i) => { const y = 92 + i * 50; g.fillStyle = r.me ? "#ffd45c" : i ? "#d6dde8" : "#ffffff"; g.textAlign = "left"; g.fillText(`${i + 1}.  ${r.n}`, 18, y); g.textAlign = "right"; g.fillText(f(r.t), 494, y); }); C.bt.needsUpdate = true;
+  },
+
+  /* --- smučarska šola --- */
+  _buildSchool(p) {
+    const G = new THREE.Group(), gy = this.gy, parts = [], L = this.d.lifts.find((q) => q.name === "Luža"); if (!L) return;
+    let dx = L.top.x - L.bottom.x, dz = L.top.z - L.bottom.z; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    // tekoči trak: 78 m vzporedno z vlečnico, na strani, kjer ni proge
+    const off = (s) => { let m = 0; for (let k = 20; k < 98; k += 6) { const x = L.bottom.x + dx * k - dz * s, z = L.bottom.z + dz * k + dx * s; for (const o of this.houseObs || []) if (Math.hypot(o.x - x, o.z - z) < o.r + 3) m += 9; for (const q of p.points) if (Math.hypot(q.x - x, q.z - z) < p.width / 2 + 2) { m += 2; break; } const R = this.d.map.trees || []; for (let q = 0; q < R.length; q += 3) if (Math.abs(R[q] - x) < 2.4 && Math.abs(R[q + 1] - z) < 2.4) m += 1.5; } return m; };
+    const sd = [8, -8, 11, -11, 15, -15, 19, -19, 24, -24, 30, -30, 38, -38].map((s) => [off(s) + Math.abs(s) * 0.05, s]).sort((a, b) => a[0] - b[0])[0][1], pt = (k) => { const x = L.bottom.x + dx * k - dz * sd, z = L.bottom.z + dz * k + dx * sd; return { x, y: gy(x, z), z }; }, yaw = Math.atan2(dx, dz), belt = [];
+    for (let k = 20; k < 98; k += 3) { const a = pt(k), b = pt(k + 3), pit = -Math.atan2(b.y - a.y, 3), y = (a.y + b.y) / 2; const g = mergeGeos([P(Box(0.95, 0.12, 3.12), 0x22262c, 0, 0.2, 0), P(Box(0.4, 0.26, 3.12), 0xf28a1e, 0.68, 0.16, 0), P(Box(0.4, 0.26, 3.12), 0x2f7fd6, -0.68, 0.16, 0)]); g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pit, yaw, 0, "YXZ")).setPosition((a.x + b.x) / 2, y, (a.z + b.z) / 2)); parts.push(g); belt.push(a); }
+    const A = pt(18), sg = this._lifeSign("SMUČARSKA ŠOLA", "#f28a1e", "#ffffff", 4.4, 0.85, 0.15); sg.position.set(A.x, A.y + 3.1, A.z); sg.rotation.y = yaw + Math.PI; G.add(sg);
+    for (const s of [-1, 1]) parts.push(P(Cyl(0.12, 0.12, 4.4, 10), s > 0 ? 0xf28a1e : 0x2f7fd6, A.x - dz * s * 2.1, A.y + 1.5, A.z + dx * s * 2.1));
+    // stožci, tuneli in snežak na učnem poligonu
+    for (let i = 0; i < 12; i++) { const q = pt(24 + i * 5.6), o = sd > 0 ? 4 : -4, x = q.x - dz * (o + (i % 2) * o * 0.35), z = q.z + dx * (o + (i % 2) * o * 0.35); parts.push(P(Cone(0.2, 0.55, 8), [0xf2552c, 0xffd23f, 0x37a8f0][i % 3], x, gy(x, z) + 0.27, z)); }
+    { const q = pt(30), o = sd > 0 ? 7.5 : -7.5, x = q.x - dz * o, z = q.z + dx * o, y = gy(x, z); parts.push(P(Sph(0.95, 14, 10), 0xf6f9fd, x, y + 0.75, z), P(Sph(0.68, 14, 10), 0xf6f9fd, x, y + 2, z), P(Sph(0.46, 12, 9), 0xf6f9fd, x, y + 2.95, z), P(Cone(0.08, 0.5, 7), 0xf28a1e, x - dx * 0.6, y + 2.95, z - dz * 0.6, Math.PI / 2, yaw + Math.PI, 0), P(Cyl(0.3, 0.3, 0.5, 12), 0x1c1f24, x, y + 3.55, z), P(Cyl(0.5, 0.5, 0.06, 12), 0x1c1f24, x, y + 3.32, z), P(Cyl(0.5, 0.5, 0.2, 12), 0xd3222e, x, y + 2.55, z)); (this.houseObs || (this.houseObs = [])).push({ x, z, r: 1 }); }
+    const body = new THREE.Mesh(mergeGeos(parts), this.mats.vc); body.castShadow = true; body.receiveShadow = true; G.add(body);
+    const kids = this._lifePeople(20, skierGeometry(), 303, true); kids.setColorAt(0, _c.set(0xd3222e)); kids.setColorAt(10, _c.set(0xd3222e)); G.add(kids);
+    this.root.add(G); this._school = { g: G, p, kids, pt, yaw };
+  },
+
+  _updateLife(dt) {
+    const T = this.time, cam = this.camera.position, h = this.hours || 0, S = this._school, C = this._cup, Q = this._gig;
+    if (Q) {
+      const beat = T * 2.133, near = Math.hypot(cam.x - PLZ.x, cam.z - PLZ.z) < 700; Q.u.uT.value = T;
+      for (const m of Q.men) { const b = Math.abs(Math.sin(beat * Math.PI / (m.i === 3 ? 1 : 2) + m.i)); m.g.position.y = m.y + b * (m.i === 3 ? 0.03 : 0.1); m.g.rotation.x = b * (m.i === 3 ? 0.1 : 0.07); m.g.rotation.y = PLZ.rot + Math.PI + Math.sin(T * 0.8 + m.i * 2) * 0.35; }
+      Q._t = (Q._t || 0) + dt;
+      if (near && Q._t > (this.skiFocus ? 0.03 : 0.045)) { Q._t = 0; Q.who.forEach((w, i) => { const j = Math.abs(Math.sin(beat * Math.PI / 2 + (i % 4 ? 0 : 0.6))) * 0.3 * w.j; _q.setFromEuler(_e.set(0, w.a + Math.sin(T * 0.6 + w.ph) * 0.25, Math.sin(beat * Math.PI / 2 + w.ph) * 0.1, "YXZ")); _m4.compose(_v1.set(w.x, w.y + j, w.z), _q, _sc.setScalar(this.skiFocus && Math.hypot(w.x - cam.x, w.z - cam.z) < 3.5 ? 0.0001 : w.h)); Q.a.setMatrixAt(i, _m4); Q.b.setMatrixAt(i, _m4); }); Q.a.instanceMatrix.needsUpdate = Q.b.instanceMatrix.needsUpdate = true; }
+      Q.a.visible = Q.b.visible = near;
+      if (this.plaza && this.plaza.beams) this.plaza.beams.forEach((b, i) => { b.visible = true; b.material.opacity = 0.05 + (this.night || 0) * 0.13 + Math.pow(1 - (beat % 1), 3) * 0.05; b.rotation.z = Math.sin(T * 1.9 + i * 1.7) * 0.7; });
+      const fire = h > 19.2 && (this.night || 0) > 0.5; Q.fw.visible = fire;
+      if (fire) { const P0 = Q.fw.geometry.attributes.position.array, C0 = Q.fw.geometry.attributes.color.array, per = 140; Q.sh.forEach((s, k) => { s.t += dt; if (s.t > 2.6 || s.x === 0) { if (s.t > 2.6) s.t = 0; const p = Q.at((Math.random() - 0.5) * 70, 62 + Math.random() * 40); s.x = p[0]; s.y = Q.base + 48 + Math.random() * 28; s.z = p[2]; s.c = new THREE.Color().setHSL(Math.random(), 0.9, 0.6); s.R = 15 + Math.random() * 11; } const t = Math.max(0, s.t), r = s.R * (1 - Math.exp(-t * 2.4)), fade = s.t < 0 ? 0 : Math.max(0, 1 - t / 2.4); for (let i = 0; i < per; i++) { const o = (k * per + i) * 3, y = 1 - 2 * (i + 0.5) / per, q = Math.sqrt(1 - y * y), a = i * 2.39996; P0[o] = s.x + Math.cos(a) * q * r; P0[o + 1] = s.y + y * r - t * t * 2.6; P0[o + 2] = s.z + Math.sin(a) * q * r; const w = fade * fade * (1.2 + Math.sin(T * 30 + i) * 0.4); C0[o] = s.c.r * w; C0[o + 1] = s.c.g * w; C0[o + 2] = s.c.b * w; } }); Q.fw.geometry.attributes.position.needsUpdate = Q.fw.geometry.attributes.color.needsUpdate = true; }
+    }
+    if (C) {
+      C.gates.visible = !this.skiRacing; const near = Math.hypot(cam.x - C.p.points[0].x, cam.z - C.p.points[0].z) < 1500; C.t += dt; let cheer = 0;
+      for (let k = 0; k < 2; k++) {
+        const f = C.c.field[C.n + k], gap = 9, t = C.t - k * gap, tot = f ? f.k * (C.c.ref || 24) : 1;
+        if (!f || t < 0 || this.skiRacing) { C.run.setMatrixAt(k, _zero); continue; }
+        const u = clamp(t / tot, 0, 1), s = C.along0 + (C.L - 14 - C.along0) * (u * 0.82 + 0.18 * u * u) + Math.max(0, t - tot) * 7, q = C.at(Math.min(s, C.L - 1), C.wave(s) * (1 - smoothstep(C.L - 50, C.L - 14, s))), d = (C.wave(s + 1) - C.wave(s - 1)) / 2, y = this.gy(q.x, q.z);
+        _q.setFromEuler(_e.set(0.28, Math.atan2(q.tx, q.tz) - Math.atan(d) * 0.95, clamp(-C.wave(s) * 0.12, -0.62, 0.62), "YXZ")); _m4.compose(_v1.set(q.x, y + 0.05, q.z), _q, _sc.setScalar(1.08)); C.run.setMatrixAt(k, _m4); cheer = Math.max(cheer, smoothstep(0.35, 0.9, u));
+        if (near && this.spray && Math.random() < 0.5) this.spray.emit(q.x, y + 0.2, q.z, (Math.random() - 0.5) * 3, 1.5, (Math.random() - 0.5) * 3, 0.8, 0.4, 0.9, 0.7, 3);
+      }
+      const f0 = C.c.field[C.n]; if (f0 && C.t > f0.k * (C.c.ref || 24) + 1.5) { C.done.push({ n: f0.n, t: f0.k * (C.c.ref || 24) }); C.n++; C.t -= 9; this._cupBoard(); }
+      C.run.instanceMatrix.needsUpdate = true; C._t = (C._t || 0) + dt;
+      if (near && C._t > 0.05) { C._t = 0; C.who.forEach((w, i) => { const j = Math.abs(Math.sin(T * 7 + w.ph)) * 0.22 * (0.15 + cheer); _q.setFromEuler(_e.set(0, w.a + Math.sin(T * 0.5 + w.ph) * 0.2, 0, "YXZ")); _m4.compose(_v1.set(w.x, w.y + j, w.z), _q, _sc.setScalar(w.h)); C.a.setMatrixAt(i, _m4); C.b.setMatrixAt(i, _m4); }); C.a.instanceMatrix.needsUpdate = C.b.instanceMatrix.needsUpdate = true; }
+    }
+    if (S) {
+      const on = h > 9.2 && h < 15.6 && this.open !== false && Math.hypot(cam.x - S.p.points[0].x, cam.z - S.p.points[0].z) < 1500; S.kids.visible = on; if (!on) return;
+      const p = S.p, R = p.length + 40;
+      for (let i = 0; i < 14; i++) {   // dve skupini: učitelj in šest otrok v kači
+        const g = i < 7 ? 0 : 1, k = i % 7, idx = g * 10 + k, s = ((T * 3 + g * R * 0.5) % R) - k * 3.1, tot = p.length - 6;
+        if (s < 1 || s > tot) { S.kids.setMatrixAt(idx, _zero); continue; }
+        let lo = 0, hi = p.cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p.cum[m] < s) lo = m; else hi = m; }
+        const a = p.points[lo], b = p.points[hi], t = (s - p.cum[lo]) / (p.cum[hi] - p.cum[lo] || 1), l = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l, w = Math.sin(s * 0.2) * p.width * 0.26, dw = Math.cos(s * 0.2) * 0.2 * p.width * 0.26, x = lerp(a.x, b.x, t) - tz * w, z = lerp(a.z, b.z, t) + tx * w;
+        _q.setFromEuler(_e.set(0.1, Math.atan2(tx, tz) - Math.atan(dw), Math.sin(s * 0.2) * 0.12, "YXZ")); _m4.compose(_v1.set(x, this.gy(x, z) + 0.04, z), _q, _sc.setScalar(k ? 0.64 : 1)); S.kids.setMatrixAt(idx, _m4);
+      }
+      for (let i = 0; i < 6; i++) { const k = 20 + ((T * 0.8 + i * 13) % 77), q = S.pt(k); _q.setFromEuler(_e.set(-0.05, S.yaw, 0, "YXZ")); _m4.compose(_v1.set(q.x, q.y + 0.27, q.z), _q, _sc.setScalar(0.62)); S.kids.setMatrixAt(i < 3 ? 7 + i : 14 + i, _m4); }
+      S.kids.instanceMatrix.needsUpdate = true;
+    }
+  }
+});
+function sparkTex() { const c = makeCanvas(64, 64), g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.22, "rgba(255,255,255,.85)"); r.addColorStop(0.5, "rgba(255,255,255,.18)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return canvasTexture(c, true, false); }
+function m4gate(out, x, y, z, yaw, col) { const g = mergeGeos([P(Cyl(0.03, 0.03, 1.9, 6), col, -0.4, 0.85, 0), P(Cyl(0.03, 0.03, 1.9, 6), col, 0.4, 0.85, 0), P(Box(0.78, 0.5, 0.03), col, 0, 1.4, 0)]); g.applyMatrix4(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z)); out.push(g); }

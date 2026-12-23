@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1424" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="SkiZvon: zgradi pravi Kravavec v 3D in ga nato prismučaj sam." />
+  <title>SkiZvon</title>
+  <meta name="claude:search" content="SkiZvon, a 3D ski resort building game on a real map of Kravavec. The player builds and upgrades chairlifts, gondolas and pistes that take real time to finish, watches the construction sites on the mountain, then skis the runs in third person with deep snow tracks and powder. Slovenian and English.">
+  
+  <script>try{var q=JSON.parse(localStorage.getItem("skiresort1.settings")||"{}").theme;document.documentElement.dataset.theme=q||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){document.documentElement.dataset.theme="light"}</script>
+  <link rel="preload" as="image" type="image/webp" href="intro/hero-p.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high"><link rel="preload" as="image" type="image/webp" href="intro/hero-l.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="preload" as="font" type="font/woff2" href="f/barlow-condensed-latin-700-normal.woff2" crossorigin><link rel="preload" as="font" type="font/woff2" href="f/barlow-latin-500-normal.woff2" crossorigin>
+  <link rel="stylesheet" href="app.css">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png">
+  <!-- RAXDEV Cloud: ena Google prijava, oblak in skupna trgovina. Mora biti pred igro (defer ohrani vrstni red). -->
+  <script defer src="https://raxdev-apps.github.io/assets/rx-cloud/rx-cloud.js"></script>
+  <script defer src="https://raxdev-apps.github.io/assets/rx-cloud/rx-shop.js"></script>
+
+  <!-- Three.js prek import map (vsi moduli: import * as THREE from 'three') -->
+  
+</head>
+<body class="mode-build is-loading">
+
+  <!-- ============ SVG IKONE (sprite) ============ -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <!-- pikto -->
+    <symbol id="p-tbar" viewBox="0 0 32 32"><path d="M3 6l26-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 5v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 17h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="11" r="2" fill="var(--p2)"/><path d="M4 28l24-6" stroke="var(--p2)" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="p-chair2" viewBox="0 0 32 32"><path d="M3 6l26-3M16 4.500v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 23v-9h16v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="8" y="19" width="16" height="5" rx="2" fill="var(--p2)"/><path d="M8 28h16M16 14v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-chair4" viewBox="0 0 32 32"><path d="M3 5l26-2M16 4v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 22V11h24v11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="4" y="18" width="24" height="5" rx="2" fill="var(--p2)"/><path d="M4 28h24M10 11v7M16 11v7M22 11v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-chair6" viewBox="0 0 32 32"><path d="M3 5l26-2M16 4v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 23V15a7 7 0 0 1 7-7h10a7 7 0 0 1 7 7v8z" fill="var(--p2)" opacity=".55"/><path d="M4 23V15a7 7 0 0 1 7-7h10a7 7 0 0 1 7 7v8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 28h24M8 23v-6h16v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-chair8" viewBox="0 0 32 32"><path d="M3 5l26-2M16 4v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 23V14a6 6 0 0 1 6-6h14a6 6 0 0 1 6 6v9z" fill="var(--p2)"/><path d="M3 23V14a6 6 0 0 1 6-6h14a6 6 0 0 1 6 6v9zM3 28h26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 23v-6M13.700 23v-6M18.300 23v-6M23 23v-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-gondola" viewBox="0 0 32 32"><path d="M3 5l26-2M16 4v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="10" width="20" height="18" rx="5" fill="var(--p2)"/><rect x="6" y="10" width="20" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 20h20M16 10v18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-heli" viewBox="0 0 32 32"><path d="M4 6h22M15 6v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 17a8 7 0 0 1 8-6h5l9-2v4l-7 3v3a4 4 0 0 1-4 4h-6a5 5 0 0 1-5-6z" fill="var(--p2)"/><path d="M7 17a8 7 0 0 1 8-6h5l9-2v4l-7 3v3a4 4 0 0 1-4 4h-6a5 5 0 0 1-5-6zM6 28h18M12 23v5M19 23v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-parking" viewBox="0 0 32 32"><rect x="4" y="4" width="24" height="24" rx="6" fill="var(--p2)"/><rect x="4" y="4" width="24" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12.500 23V9.500h5a4 4 0 0 1 0 8.500h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-tickets" viewBox="0 0 32 32"><path d="M4 10h24v4a2.500 2.500 0 0 0 0 5v4H4v-4a2.500 2.500 0 0 0 0-5z" fill="var(--p2)"/><path d="M4 10h24v4a2.500 2.500 0 0 0 0 5v4H4v-4a2.500 2.500 0 0 0 0-5zM20 10v3M20 16v2M20 21v2M9 14.500h6M9 18.500h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-hut" viewBox="0 0 32 32"><path d="M6 27V15L16 6l10 9v12z" fill="var(--p2)"/><path d="M3 17L16 5l13 12M6 15v12h20V15M13 27v-7h6v7M22 10V5h3v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-rental" viewBox="0 0 32 32"><path d="M9 3l5 26M23 3l-5 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 9l1.500 8M22 9l-1.500 8" stroke="var(--p2)" stroke-width="5" stroke-linecap="round"/><path d="M6 14h20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-apres" viewBox="0 0 32 32"><path d="M6 11h15v11a5 5 0 0 1-5 5h-5a5 5 0 0 1-5-5z" fill="var(--p2)"/><path d="M6 11h15v11a5 5 0 0 1-5 5h-5a5 5 0 0 1-5-5zM21 14h3a3 3 0 0 1 3 3v1a3 3 0 0 1-3 3h-3M10 7c0-2 2-2 2-4M16 7c0-2 2-2 2-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-terrace" viewBox="0 0 32 32"><path d="M3 13A13 9 0 0 1 29 13z" fill="var(--p2)"/><path d="M3 13A13 9 0 0 1 29 13zM16 4v24M8 28v-7h16v7M12 13c0-5 4-9 4-9s4 4 4 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-wellness" viewBox="0 0 32 32"><path d="M4 27V9h10v18M14 27V14h14v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 14h14v13H14z" fill="var(--p2)"/><path d="M2 28h28M7 13h4M7 18h4M7 23h4M18 18h2M23 18h2M18 23h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 3l1.300 2.700 3 .4-2.200 2 .6 3-2.700-1.500-2.700 1.500.6-3-2.200-2 3-.4z" fill="currentColor"/></symbol>
+    <symbol id="p-park" viewBox="0 0 32 32"><path d="M3 27c8 0 11-3 14-12h6v12z" fill="var(--p2)"/><path d="M3 27c8 0 11-3 14-12h6v12zM2 28h28M7 11l9-5M9 7l5 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="4" r="2" fill="currentColor"/></symbol>
+    <symbol id="p-lights" viewBox="0 0 32 32"><path d="M16 12v16M10 28h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 4h20v8H6z" fill="var(--p2)"/><path d="M6 4h20v8H6zM12.700 4v8M19.300 4v8M7 17l-3 5M25 17l3 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="p-groomer" viewBox="0 0 32 32"><path d="M9 18V9h9l4 9z" fill="var(--p2)"/><path d="M9 18V9h9l4 9M5 18h20v3a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM29 14c-3 3-3 8 0 12M25 20h2M14 9v9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="21.500" r="1.600" fill="currentColor"/><circle cx="15" cy="21.500" r="1.600" fill="currentColor"/><circle cx="20" cy="21.500" r="1.600" fill="currentColor"/></symbol>
+    <symbol id="p-cannon" viewBox="0 0 32 32"><path d="M8 8l9-3v13l-9-3z" fill="var(--p2)"/><path d="M8 8l9-3v13l-9-3zM12 17l-4 11M12 17l5 11M6 28h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><g fill="currentColor"><circle cx="21" cy="8" r="1.500"/><circle cx="25" cy="5" r="1.500"/><circle cx="26" cy="11" r="1.500"/><circle cx="21" cy="14" r="1.500"/><circle cx="28" cy="16" r="1.500"/></g></symbol>
+    <symbol id="i-radio" viewBox="0 0 32 32"><path d="M5 12h22a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2zM8 12L23 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.500" cy="20" r="4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.500 17.500h7M7.500 22.500h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 32 32"><path d="M7 6l13 10L7 26zM25 6v20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 32 32"><path d="M25 6L12 16l13 10zM7 6v20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-prev2" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-next2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7.500 4S11 4 12 7c1-3 4-5 4.500-3S15 7 12 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-build" viewBox="0 0 24 24"><path d="M5 21V4h2.500v17M3 6h17M17 6v4M14.500 10h5v3.500h-5zM7.500 10L12 6M3 21h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-view" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5zM4 13.500l8 4.500 8-4.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <!-- /pikto -->
+    <symbol id="i-lift" viewBox="0 0 24 24"><path d="M2 5l20-3M8 4.2V10M16 3v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="10" width="7" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12.5" y="10" width="7" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 21h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-slope" viewBox="0 0 24 24"><path d="M2 20L10 6l4 6 2-3 6 11z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 17c2-1 3-3 6-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-hut" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 9.5V20h14V9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-manage" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-research" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 15h10" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-finance" viewBox="0 0 24 24"><path d="M3 20h18M6 16v-5M11 16V7M16 16v-8M21 4l-5 4-5-3-5 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-gun" viewBox="0 0 24 24"><path d="M3.500 9.500l7-4.500 4 6.500-7 4.500zM9 15v5M5.500 20.500h7" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"/><path d="M16 6.500l1.500-1M17.500 10h2M16.500 13.500l2 1.300M20.500 6h.01M21.500 13h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-cat" viewBox="0 0 24 24"><path d="M4.500 14.500V11h4l1-5.500h5.500l2 5.500v3.500M10 11h7" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"/><rect x="3.500" y="14.500" width="14" height="5" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="M21.500 12v7.500M17.500 16h3.500" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></symbol>
+    <symbol id="i-ski" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2" fill="currentColor"/><path d="M3 19l18-5M7 18l4-6 3 2 2-5-4-1-3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15 8.5a3.5 3.5 0 100 7M7.5 11h6M7.5 13h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="9" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 14.2c2.9.3 5 2.6 5 5.8" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z" fill="currentColor"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 110 7 3.5 3.5 0 010-7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.7 7.7 0 01-2 1.2L14.8 21h-4l-.3-2.4a7.7 7.7 0 01-2-1.2l-2 .7-2-3.4 1.6-1.2a7.6 7.6 0 010-2.6L4.6 9.7l2-3.4 1.9.7a7.7 7.7 0 012-1.2L10.8 3h4l.3 2.4a7.7 7.7 0 012 1.2l1.9-.7 2 3.4-1.6 1.2a7.6 7.6 0 010 2.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-top" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 12h16M12 4v16" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-heli" viewBox="0 0 24 24"><path d="M3 5h18M12 5v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6 13a5 5 0 015-5h3a4 4 0 014 4v1H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M18 11h3M8 17l-1 2h10l-1-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <!-- ============ NALAGALNI ZASLON ============ -->
+  <div id="loader" class="loader intro">
+    <div class="in-scroll">
+      <section class="in-hero">
+        <picture><source media="(min-aspect-ratio: 1/1)" srcset="intro/hero-l.webp"><img src="intro/hero-p.webp" alt="" fetchpriority="high"></picture>
+        <div class="in-title"><h1>SkiZvon</h1><p class="in-sub">Ski Resort Tycoon</p><p data-in="tag">Zgradi pravi Kravavec. Potem ga odsmučaj.</p></div>
+        <a class="in-more" href="#inHow"><span data-in="more">Kratka navodila</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></a>
+      </section>
+      <section class="in-body" id="inHow">
+        <h2 data-in="how">Kako se igra</h2>
+        <div class="in-cards">
+          <article><img src="intro/build.webp" alt="" loading="lazy"><h3 data-in="h1">Gradi</h3><p data-in="p1">Na zemljevidu izberi žičnico ali progo. Delavci gradijo v resničnem času, tudi ko te ni.</p></article>
+          <article><img src="intro/ski.webp" alt="" loading="lazy"><h3 data-in="h2">Smučaj</h3><p data-in="p2">Med gradnjo izberi vrh in razmere ter se spusti do doline. Gora je v merilu 1 : 1.</p></article>
+          <article><img src="intro/plaza.webp" alt="" loading="lazy"><h3 data-in="h3">Skrbi za goste</h3><p data-in="p3">Hrana, glasba in kratke vrste prinesejo denar za naslednjo gradnjo.</p></article>
+        </div>
+        <h2 data-in="ctl">Smučanje</h2>
+        <ul class="in-ctl">
+          <li><svg viewBox="0 0 96 64" aria-hidden="true"><rect x="3" y="3" width="90" height="58" rx="9"/><path d="M48 3v58" class="d"/><circle cx="24" cy="36" r="9" class="f"/><path d="M12 14 6 20l6 6M84 14l6 6-6 6"/></svg><div><b data-in="c1">Zavijaj</b><span data-in="c1t" data-ink="c1k">Drži levo ali desno stran zaslona</span></div></li>
+          <li><svg viewBox="0 0 96 64" aria-hidden="true"><rect x="3" y="3" width="90" height="58" rx="9"/><path d="M48 3v58" class="d"/><circle cx="24" cy="34" r="9" class="f"/><circle cx="72" cy="34" r="9" class="f"/></svg><div><b data-in="c2">Zaviraj</b><span data-in="c2t" data-ink="c2k">Drži obe strani hkrati</span></div></li>
+          <li><svg viewBox="0 0 96 64" aria-hidden="true"><rect x="3" y="3" width="90" height="58" rx="9"/><circle cx="70" cy="44" r="9" class="f"/><path d="M70 30V12m-7 7 7-7 7 7"/></svg><div><b data-in="c3">Skoči</b><span data-in="c3t" data-ink="c3k">Potegni prst navzgor</span></div></li>
+          <li><svg viewBox="0 0 96 64" aria-hidden="true"><rect x="3" y="3" width="90" height="58" rx="9"/><circle cx="48" cy="46" r="10" class="f"/><path d="M36 26h24M40 18h16"/></svg><div><b data-in="c4">Smuk</b><span data-in="c4t" data-ink="c4k">Tapni gumb s hitrostjo</span></div></li>
+        </ul>
+        <div class="in-set">
+          <div class="looks" role="radiogroup" data-looks><button type="button" role="radio" data-look="light"><i class="lk lk-l"><b></b><u></u><s></s></i><span data-l="light">Svetel</span></button><button type="button" role="radio" data-look="dark"><i class="lk lk-d"><b></b><u></u><s></s></i><span data-l="dark">Temen</span></button></div>
+          <div class="lang-inline" role="group" aria-label="Jezik / Language"><button class="chip is-active" data-lang="sl">Slovenščina</button><button class="chip" data-lang="en">English</button><button class="chip" data-lang="de">Deutsch</button></div>
+        </div>
+        <p class="in-save" data-in="save">Igra se sproti shranjuje v tej napravi. Prijavo z Googlom dodamo kmalu.</p>
+        <p class="loader-credit" data-in="unof">Neuradna igra. Ni povezana z upravljavcem smučišča.</p>
+        <p class="loader-credit">Karta © OpenStreetMap contributors (ODbL). Relief in drevesa: GURS, lidar CLSS (CC BY 4.0). Okolica: Terrain Tiles. Vreme: MET Norway (CC BY 4.0). RAXDEV.</p>
+        <input type="checkbox" id="loaderOfflineMode" hidden />
+        <ul class="src-list" hidden><li class="src-item" data-src="dem"><em class="src-state"></em></li><li class="src-item" data-src="imagery"><em class="src-state"></em></li><li class="src-item" data-src="osm"><em class="src-state"></em></li><li class="src-item" data-src="procedural"><em class="src-state"></em></li></ul>
+      </section>
+    </div>
+    <div class="in-foot"><div class="in-load" role="status" aria-live="polite"><i><u id="loaderBar"></u></i><span id="loaderStatus" data-i18n="loader.init">Nalagam goro …</span><b id="loaderPct">0 %</b></div><div class="in-modes"><button id="introPlay" type="button"><b>Tycoon</b><small data-in="mTy">Zgradi in vodi smučišče</small></button><button id="introLive" type="button"><b>LiveSki</b><small data-in="mLs">Tekmuj na petih progah</small></button></div></div>
+  </div>
+
+  <script>window.__IN = {
+  sl: { tag: "Zgradi pravi Kravavec. Potem ga odsmučaj.", more: "Kratka navodila", how: "Kako se igra", h1: "Gradi", p1: "Na zemljevidu izberi žičnico ali progo. Delavci gradijo v resničnem času, tudi ko te ni.", h2: "Smučaj", p2: "Med gradnjo izberi vrh in razmere ter se spusti do doline. Gora je v merilu 1 : 1.", h3: "Skrbi za goste", p3: "Hrana, glasba in kratke vrste prinesejo denar za naslednjo gradnjo.", ctl: "Smučanje",
+    c1: "Zavijaj", c1t: "Drži levo ali desno stran zaslona", c1k: "Tipki ← in →", c2: "Zaviraj", c2t: "Drži obe strani hkrati", c2k: "Tipka ↓", c3: "Skoči", c3t: "Potegni prst navzgor", c3k: "Drži in spusti preslednico", c4: "Smuk", c4t: "Tapni gumb s hitrostjo", c4k: "Tipka F ali gumb s hitrostjo",
+    save: "Igra se sproti shranjuje v tej napravi. Prijavo z Googlom dodamo kmalu.", go: "Začni", soon: "Začnem, ko bo naloženo", mTy: "Zgradi in vodi smučišče", mLs: "Tekmuj na petih progah", unof: "Neuradna igra. Ni povezana z upravljavcem smučišča." },
+  en: { tag: "Build the real Kravavec. Then ski it.", more: "Quick guide", how: "How to play", h1: "Build", p1: "Pick a lift or piste on the map. Crews build in real time, even while you are away.", h2: "Ski", p2: "While they build, choose a summit and conditions and ski to the valley. The mountain is at 1 : 1 scale.", h3: "Look after guests", p3: "Food, music and short queues earn the money for your next project.", ctl: "Skiing",
+    c1: "Turn", c1t: "Hold the left or right side of the screen", c1k: "← and → keys", c2: "Brake", c2t: "Hold both sides at once", c2k: "↓ key", c3: "Jump", c3t: "Swipe up", c3k: "Hold and release the space bar", c4: "Tuck", c4t: "Tap the speed button", c4k: "F key or the speed button",
+    save: "The game saves on this device as you play. Google sign-in is coming soon.", go: "Start", soon: "Starting once loaded", mTy: "Build and run the resort", mLs: "Race on five courses", unof: "Unofficial game. Not affiliated with the ski resort operator." },
+  de: { tag: "Baue den echten Kravavec. Dann fahr ihn ab.", more: "Kurzanleitung", how: "So wird gespielt", h1: "Bauen", p1: "Wähle auf der Karte einen Lift oder eine Piste. Gebaut wird in Echtzeit, auch wenn du weg bist.", h2: "Fahren", p2: "Wähle währenddessen Gipfel und Bedingungen und fahre bis ins Tal. Der Berg ist im Maßstab 1 : 1.", h3: "Gäste betreuen", p3: "Essen, Musik und kurze Schlangen bringen Geld für den nächsten Bau.", ctl: "Skifahren",
+    c1: "Lenken", c1t: "Linke oder rechte Bildschirmseite halten", c1k: "Tasten ← und →", c2: "Bremsen", c2t: "Beide Seiten gleichzeitig halten", c2k: "Taste ↓", c3: "Springen", c3t: "Nach oben wischen", c3k: "Leertaste halten und loslassen", c4: "Hocke", c4t: "Auf den Tempo-Knopf tippen", c4k: "Taste F oder Tempo-Knopf",
+    save: "Das Spiel speichert laufend auf diesem Gerät. Google-Anmeldung folgt bald.", go: "Start", soon: "Startet nach dem Laden", mTy: "Baue und leite das Skigebiet", mLs: "Rennen auf fünf Strecken", unof: "Inoffizielles Spiel. Keine Verbindung zum Betreiber des Skigebiets." }
+};
+(()=>{let l="";try{l=localStorage.getItem("skiresort1.lang")||""}catch(e){}if(!__IN[l])l=(navigator.language||"").slice(0,2)==="de"?"de":"sl";const T=__IN[l],k=!matchMedia("(pointer: coarse)").matches;document.querySelectorAll("[data-in]").forEach((e)=>{e.textContent=T[(k&&e.dataset.ink)||e.dataset.in]||""})})()</script>
+
+  <!-- ============ NAPAKA WebGL ============ -->
+  <div id="webglError" class="fatal hidden">
+    <div class="glass fatal-card">
+      <h2 data-i18n="err.webglTitle">WebGL ni na voljo</h2>
+      <p data-i18n="err.webglText">Tvoja naprava ali brskalnik ne podpira strojnega 3D upodabljanja. Poskusi z najnovejšim Chrome, Edge, Firefox ali Safari in vklopi strojno pospeševanje.</p>
+    </div>
+  </div>
+
+  <!-- ============ APLIKACIJA ============ -->
+  <div id="app">
+
+    <!-- 3D scena -->
+    <div id="scene-root" class="scene-root" aria-label="3D gora"></div>
+    <div id="job-layer" class="job-layer" aria-hidden="true"></div>
+    <div id="labels-layer" class="labels-layer" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- ============ HUD ZGORAJ ============ -->
+    <header id="hud" class="hud">
+      <div class="hud-left glass">
+        <button id="btnResort" class="resort-badge" aria-label="Smučišče">
+          <span class="resort-crest"><svg><use href="#i-slope"/></svg></span>
+          <span class="resort-text">
+            <strong id="hudResortName">Kravavec</strong>
+            <small><span data-i18n="hud.level">Raven</span> <b id="hudLevel">1</b></small>
+          </span>
+        </button>
+        <div class="xp-bar" title="XP"><div id="hudXpBar" class="xp-fill" style="width:0%"></div></div>
+      </div>
+
+      <div class="hud-stats glass">
+        <div class="stat stat-money" title="Denar">
+          <svg><use href="#i-coin"/></svg>
+          <div class="stat-col">
+            <strong id="hudMoney">€ 250.000</strong>
+            <small id="hudIncome" class="pos">+€ 0/min</small>
+          </div>
+        </div>
+        <div class="stat" title="Gostje">
+          <svg><use href="#i-people"/></svg>
+          <div class="stat-col">
+            <strong id="hudGuests">0</strong>
+            <small data-i18n="hud.guests">gostov</small>
+          </div>
+        </div>
+        <div class="stat stat-rating" title="Ocena smučišča">
+          <div class="stars" id="hudRating" data-value="1">
+            <svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg><svg><use href="#i-star"/></svg>
+          </div>
+          <div class="stat-col">
+            <strong id="hudSatisfaction">72 %</strong>
+            <small data-i18n="hud.satisfaction">zadovoljstvo</small>
+          </div>
+        </div>
+        <div class="stat stat-time" title="Čas in vreme">
+          <svg id="hudWeatherIcon"><use href="#i-sun"/></svg>
+          <div class="stat-col">
+            <strong id="hudClock">08:30</strong>
+            <small><span data-i18n="hud.day">Dan</span> <span id="hudDay">1</span><span class="wx"> · <span id="hudWeather" data-i18n="weather.sunny">Sončno</span></span></small>
+          </div>
+        </div>
+        <div class="stat hide-md" title="Višina snega">
+          <svg><use href="#i-snow"/></svg>
+          <div class="stat-col">
+            <strong id="hudSnow">85 cm</strong>
+            <small id="hudTemp">−4 °C</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right glass">
+        <button id="btnGem" class="icon-btn gem-btn hidden" data-i18n-title="rx.gem" title="Trgovina in diamanti" aria-label="Trgovina in diamanti"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 3h11L22 9 12 21.500 2 9z" fill="#59c8ff"/><path d="M6.500 3L12 9l5.500-6z" fill="#c9f0ff"/><path d="M2 9h20L12 21.500z" fill="#2f9fe6"/><path d="M8 9l4 12.500L16 9z" fill="#8bdcff"/></svg><strong></strong></button>
+        <button id="btnPause" class="icon-btn" aria-label="Pavza" data-i18n-title="hud.pause" title="Pavza"><svg><use href="#i-pause"/></svg></button>
+        <button id="btnSpeed" class="icon-btn speed-btn" aria-label="Hitrost" title="Hitrost simulacije">×1</button>
+        <div class="lang-wrap">
+          <button id="btnLang" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Jezik / Language"><svg><use href="#i-globe"/></svg><span id="langLabel" class="lang-label">SL</span></button>
+          <div id="langMenu" class="menu glass hidden" role="menu">
+            <button role="menuitem" data-lang="sl"><span class="flag">SL</span> Slovenščina</button>
+            <button role="menuitem" data-lang="en"><span class="flag">EN</span> English</button>
+            <button role="menuitem" data-lang="de"><span class="flag">DE</span> Deutsch</button>
+          </div>
+        </div>
+        <button id="btnSettings" class="icon-btn" aria-label="Nastavitve" title="Nastavitve"><svg><use href="#i-gear"/></svg></button>
+        <span data-rx-slot></span>
+      </div>
+    </header>
+
+    <!-- Dogodkovni pas (vreme, VIP helikopter, rekordi …) -->
+    <div id="eventBanner" class="event-banner glass hidden" role="status">
+      <span id="eventIcon" class="event-icon"><svg><use href="#i-heli"/></svg></span>
+      <span id="eventText">VIP helikopter pristaja na vrhu!</span>
+    </div>
+
+    <!-- ============ ORODJA SCENE (kamera) ============ -->
+    <div id="sceneTools" class="scene-tools glass">
+      <button id="btnView" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Pogled" aria-label="Pogled"><svg><use href="#i-view"/></svg></button>
+      <button id="btnRadio" class="icon-btn" title="Radio" aria-label="Radio"><svg><use href="#i-radio"/></svg></button>
+      <div id="viewMenu" class="menu view-menu hidden"><strong data-gt="view">Pogled</strong><button id="btnCamOrbit" class="vm is-active" title="Orbitalna kamera" data-i18n-title="cam.orbit"><svg><use href="#i-camera"/></svg><span data-i18n="cam.orbit"></span></button><button id="btnCamTop" class="vm" title="Pogled od zgoraj" data-i18n-title="cam.top"><svg><use href="#i-top"/></svg><span data-i18n="cam.top"></span></button><button id="btnDayNight" class="vm" title="Dan / noč" data-i18n-title="cam.daynight"><svg><use href="#i-moon"/></svg><span data-i18n="cam.daynight"></span></button><button id="btnRealData" class="vm" title="Satelitski / stiliziran teren" data-i18n-title="cam.layer"><svg><use href="#i-map"/></svg><span data-i18n="cam.layer"></span></button><button id="btnPlan" class="vm is-active" title="Karta prog in imena" data-i18n-title="cam.plan"><svg><use href="#i-slope"/></svg><span data-i18n="cam.plan"></span></button></div>
+    </div>
+
+    <!-- Glavni gumb: preklop v 3D smučanje -->
+    <button id="btnSkiMode" class="ski-cta">
+      <svg><use href="#i-ski"/></svg>
+      <span data-i18n="ski.enter">Smučaj!</span>
+    </button>
+
+    <!-- ============ ZAVIHKI ============ -->
+    <nav id="tabbar" class="tabbar glass" role="tablist" aria-label="Upravljanje smučišča">
+      <button class="tab" role="tab" data-group="build" aria-selected="false"><svg><use href="#i-build"/></svg><span data-nav="build">Gradnja</span></button>
+      <button class="tab" role="tab" data-group="research" aria-selected="false"><svg><use href="#i-research"/></svg><span data-i18n="tab.research">Raziskave</span><i class="tab-badge hidden" id="badgeResearch">1</i></button>
+      <span class="nav-gap" aria-hidden="true"></span>
+      <button class="tab" role="tab" data-group="manage" aria-selected="false"><svg><use href="#i-finance"/></svg><span data-nav="manage">Vodenje</span></button>
+      <button class="tab" role="tab" data-group="goals" aria-selected="false"><svg><use href="#i-flag"/></svg><span data-nav="goals">Cilji</span><i class="tab-badge hidden" id="badgeGoals">!</i></button>
+    </nav>
+    <button id="sarPill" class="sar-pill hidden"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#fff"/></svg><span><strong></strong><small></small></span><em></em><i><u></u></i></button>
+    <button id="goalPill" class="goal-pill glass hidden"></button>
+
+    <!-- ============ STRANSKI PANEL / SPODNJI LIST ============ -->
+    <aside id="panel" class="panel glass" aria-hidden="true">
+      <div class="panel-grip" id="panelGrip" aria-hidden="true"></div>
+      <div class="panel-head">
+        <span class="sign"><svg><use id="panelIcon" href="#i-lift"/></svg></span><h2 id="panelTitle">Žičnice</h2>
+        <button id="panelClose" class="icon-btn ghost" aria-label="Zapri"><svg><use href="#i-close"/></svg></button>
+      </div>
+
+      <div id="panelSeg" class="panel-seg hidden" role="tablist"></div>
+      <div class="panel-body">
+        <div id="adviceBox" class="advice hidden"></div>
+        <section class="panel-view" data-view="goals"><p id="goalCount" class="goal-count"></p><div id="goalList" class="goal-list"></div></section>
+
+        <!-- ---------- ŽIČNICE ---------- -->
+        <section class="panel-view" data-view="lifts">
+          <div class="kpi-row">
+            <div class="kpi"><small data-i18n="lifts.capacity">Kapaciteta</small><strong id="liftCapacity">0</strong><em data-i18n="unit.perHour">os/h</em></div>
+            <div class="kpi"><small data-i18n="lifts.queue">Povp. vrsta</small><strong id="liftQueueAvg">0</strong><em data-i18n="unit.min">min</em></div>
+            <div class="kpi"><small data-i18n="lifts.count">Žičnic</small><strong id="liftCount">0</strong><em>&nbsp;</em></div>
+          </div>
+
+
+          
+          <div class="list" id="liftList">
+            <div class="empty-state" data-i18n="lifts.empty">Še nimaš žičnic. Izberi tip zgoraj in na gori označi spodnjo ter zgornjo postajo.</div>
+          </div>
+
+          <h3 class="section-title" data-i18n="lifts.build">Gradnja žičnice</h3>
+          <div class="segmented" id="liftFilter" role="tablist">
+            <button class="is-active" data-filter="all" data-i18n="filter.all">Vse</button>
+            <button data-filter="surface" data-i18n="filter.surface">Vlečnice</button>
+            <button data-filter="chair" data-i18n="filter.chair">Sedežnice</button>
+            <button data-filter="gondola" data-i18n="filter.gondola">Gondole</button>
+            <button data-filter="heli" data-i18n="filter.heli">VIP</button>
+          </div>
+          <div class="build-grid" id="liftBuildGrid">
+            <button class="build-card" data-build="lift:carpet" data-type="surface">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.carpet">Tekoči trak</span>
+              <span class="bc-stats"><b>600</b> os/h · 1 m/s</span>
+              <span class="bc-price">€ 18.000</span>
+            </button>
+            <button class="build-card" data-build="lift:tbar" data-type="surface">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.tbar">Sidrna vlečnica</span>
+              <span class="bc-stats"><b>900</b> os/h · 3 m/s</span>
+              <span class="bc-price">€ 45.000</span>
+            </button>
+            <button class="build-card" data-build="lift:chair2" data-type="chair">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.chair2">Dvosedežnica</span>
+              <span class="bc-stats"><b>1.200</b> os/h · 2,3 m/s</span>
+              <span class="bc-price">€ 120.000</span>
+            </button>
+            <button class="build-card" data-build="lift:chair4" data-type="chair">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.chair4">Štirisedežnica</span>
+              <span class="bc-stats"><b>2.400</b> os/h · 5 m/s</span>
+              <span class="bc-price">€ 320.000</span>
+            </button>
+            <button class="build-card locked" data-build="lift:chair6b" data-type="chair" data-req="tech:bubble">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.chair6b">6-sedežnica z mehurčkom</span>
+              <span class="bc-stats"><b>3.200</b> os/h · 6 m/s</span>
+              <span class="bc-price">€ 780.000</span>
+            </button>
+            <button class="build-card" data-build="lift:gondola8" data-type="gondola">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.gondola8">Kabinska gondola 8</span>
+              <span class="bc-stats"><b>2.800</b> os/h · 6 m/s</span>
+              <span class="bc-price">€ 1.100.000</span>
+            </button>
+            <button class="build-card locked" data-build="lift:tricable" data-type="gondola" data-req="tech:3s">
+              <span class="bc-icon"><svg><use href="#i-lift"/></svg></span>
+              <span class="bc-name" data-i18n="lift.tricable">3S žičnica</span>
+              <span class="bc-stats"><b>4.000</b> os/h · 7,5 m/s</span>
+              <span class="bc-price">€ 4.500.000</span>
+            </button>
+            <button class="build-card premium locked" data-build="lift:heli" data-type="heli" data-req="tech:vip">
+              <span class="bc-icon"><svg><use href="#i-heli"/></svg></span>
+              <span class="bc-name" data-i18n="lift.heli">VIP helipad</span>
+              <span class="bc-stats"><b>40</b> os/h · €€€</span>
+              <span class="bc-price">€ 2.200.000</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- ---------- PROGE ---------- -->
+        <section class="panel-view" data-view="slopes">
+          <div class="kpi-row">
+            <div class="kpi"><small data-i18n="slopes.length">Dolžina prog</small><strong id="slopeLength">0</strong><em>km</em></div>
+            <div class="kpi"><small data-i18n="slopes.quality">Kakovost snega</small><strong id="slopeQuality">—</strong><em>%</em></div>
+            <div class="kpi"><small data-i18n="slopes.count">Prog</small><strong id="slopeCount">0</strong><em>&nbsp;</em></div>
+          </div>
+
+          
+          <div class="list" id="slopeList">
+            <div class="empty-state" data-i18n="slopes.empty">Izberi težavnost in s prstom/miško nariši traso od zgornje postaje navzdol.</div>
+          </div>
+
+          <h3 class="section-title" data-i18n="slopes.draw">Nariši progo</h3>
+          <div class="difficulty-grid" id="slopeDifficulty">
+            <button class="diff diff-green" data-build="slope:green"><i></i><span data-i18n="diff.green">Začetniška</span><small>€ 4.000/100 m</small></button>
+            <button class="diff diff-blue" data-build="slope:blue"><i></i><span data-i18n="diff.blue">Modra</span><small>€ 6.000/100 m</small></button>
+            <button class="diff diff-red" data-build="slope:red"><i></i><span data-i18n="diff.red">Rdeča</span><small>€ 8.000/100 m</small></button>
+            <button class="diff diff-black" data-build="slope:black"><i></i><span data-i18n="diff.black">Črna</span><small>€ 11.000/100 m</small></button>
+            <button class="diff diff-freeride" data-build="slope:freeride"><i></i><span data-i18n="diff.freeride">Freeride</span><small>€ 1.500/100 m</small></button>
+            <button class="diff diff-park" data-build="slope:park"><i></i><span data-i18n="diff.park">Snow park</span><small>€ 60.000</small></button>
+            <button class="diff diff-slalom" data-build="slope:slalom"><i></i><span data-i18n="diff.slalom">Slalom</span><small>€ 25.000</small></button>
+          </div>
+
+          <h3 class="section-title" data-i18n="slopes.equipment">Oprema prog</h3>
+          <div class="build-grid compact">
+            <button class="build-card" data-build="equip:groomer"><span class="bc-icon"><svg><use href="#p-groomer"/></svg></span><span class="bc-name" data-i18n="equip.groomer">Ratrak</span><span class="bc-price">€ 380.000</span></button>
+            <button class="build-card" data-build="equip:cannon"><span class="bc-icon"><svg><use href="#p-cannon"/></svg></span><span class="bc-name" data-i18n="equip.cannon">Snežni top</span><span class="bc-price">€ 35.000</span></button>
+            <button class="build-card" data-build="equip:lights"><span class="bc-icon"><svg><use href="#p-lights"/></svg></span><span class="bc-name" data-i18n="equip.lights">Nočna razsvetljava</span><span class="bc-price">€ 90.000</span></button>
+            <button class="build-card" data-build="equip:kicker"><span class="bc-icon"><svg><use href="#p-park"/></svg></span><span class="bc-name" data-i18n="equip.kicker">Skakalnica</span><span class="bc-price">€ 22.000</span></button>
+          </div>
+        </section>
+
+        <!-- ---------- SEKTORJI & KOČE ---------- -->
+        <section class="panel-view" data-view="sectors">
+          <h3 class="section-title" data-i18n="sectors.buildings">Objekti</h3>
+          <div class="build-grid" id="buildingGrid">
+            <button class="build-card" data-build="bld:parking"><span class="bc-icon"><svg><use href="#i-top"/></svg></span><span class="bc-name" data-i18n="bld.parking">Parkirišče</span><span class="bc-stats"><b>+120</b> avtov</span><span class="bc-price">€ 60.000</span></button>
+            <button class="build-card" data-build="bld:tickets"><span class="bc-icon"><svg><use href="#i-coin"/></svg></span><span class="bc-name" data-i18n="bld.tickets">Blagajna</span><span class="bc-stats"><b>+30 %</b> pretok</span><span class="bc-price">€ 40.000</span></button>
+            <button class="build-card" data-build="bld:hut"><span class="bc-icon"><svg><use href="#i-hut"/></svg></span><span class="bc-name" data-i18n="bld.hut">Planinska koča</span><span class="bc-stats"><b>80</b> sedežev</span><span class="bc-price">€ 150.000</span></button>
+            <button class="build-card" data-build="bld:apres"><span class="bc-icon"><svg><use href="#i-hut"/></svg></span><span class="bc-name" data-i18n="bld.apres">Après-ski bar</span><span class="bc-stats"><b>★</b> zabava</span><span class="bc-price">€ 210.000</span></button>
+            <button class="build-card" data-build="bld:restaurant"><span class="bc-icon"><svg><use href="#i-hut"/></svg></span><span class="bc-name" data-i18n="bld.restaurant">Panoramska restavracija</span><span class="bc-stats"><b>160</b> sedežev</span><span class="bc-price">€ 640.000</span></button>
+            <button class="build-card" data-build="bld:school"><span class="bc-icon"><svg><use href="#i-people"/></svg></span><span class="bc-name" data-i18n="bld.school">Šola smučanja</span><span class="bc-stats"><b>+</b> začetniki</span><span class="bc-price">€ 90.000</span></button>
+            <button class="build-card" data-build="bld:rental"><span class="bc-icon"><svg><use href="#i-ski"/></svg></span><span class="bc-name" data-i18n="bld.rental">Izposoja opreme</span><span class="bc-stats"><b>+€</b> na gosta</span><span class="bc-price">€ 120.000</span></button>
+            <button class="build-card" data-build="bld:firstaid"><span class="bc-icon"><svg><use href="#i-check"/></svg></span><span class="bc-name" data-i18n="bld.firstaid">Prva pomoč &amp; WC</span><span class="bc-stats"><b>+</b> varnost</span><span class="bc-price">€ 45.000</span></button>
+            <button class="build-card premium locked" data-build="bld:hotel" data-req="tech:luxury"><span class="bc-icon"><svg><use href="#i-star"/></svg></span><span class="bc-name" data-i18n="bld.hotel">Luksuzni hotel ski-in</span><span class="bc-stats"><b>+€€</b> nočitve</span><span class="bc-price">€ 3.800.000</span></button>
+          </div>
+
+          <h3 class="section-title" data-i18n="sectors.title">Gorski sektorji</h3>
+          <div class="sector-list" id="sectorList">
+            <article class="sector-card is-unlocked" data-sector="valley">
+              <div class="sector-alt">1.180 m</div>
+              <div class="sector-info"><strong data-i18n="sector.valley">Dolina</strong><small data-i18n="sector.valleyDesc">Parkirišče, blagajne, šola smučanja</small></div>
+              <span class="sector-state" data-i18n="state.open">Odprto</span>
+            </article>
+            <article class="sector-card" data-sector="mid">
+              <div class="sector-alt">1.620 m</div>
+              <div class="sector-info"><strong data-i18n="sector.mid">Srednja postaja</strong><small data-i18n="sector.midDesc">Rdeče proge, gozdne poti, koče</small></div>
+              <button class="btn btn-gold btn-sm" data-unlock="mid">€ 400.000</button>
+            </article>
+            <article class="sector-card" data-sector="summit">
+              <div class="sector-alt">2.150 m</div>
+              <div class="sector-info"><strong data-i18n="sector.summit">Vrh</strong><small data-i18n="sector.summitDesc">Črne proge, razgledna restavracija</small></div>
+              <button class="btn btn-gold btn-sm" data-unlock="summit">€ 1.600.000</button>
+            </article>
+            <article class="sector-card" data-sector="glacier">
+              <div class="sector-alt">2.900 m</div>
+              <div class="sector-info"><strong data-i18n="sector.glacier">Ledenik</strong><small data-i18n="sector.glacierDesc">Celoletna smuka, helipad, freeride</small></div>
+              <button class="btn btn-gold btn-sm" data-unlock="glacier">€ 6.000.000</button>
+            </article>
+          </div>
+        </section>
+
+        <!-- ---------- UPRAVLJANJE ---------- -->
+        <section class="panel-view" data-view="manage">
+          <h3 class="section-title" data-i18n="manage.pricing">Cene vozovnic</h3>
+          <div class="field">
+            <div class="field-row"><label for="priceDay" data-i18n="manage.dayPass">Dnevna karta</label><output id="priceDayOut">€ 52</output></div>
+            <input type="range" id="priceDay" min="15" max="120" step="1" value="52" />
+            <div class="field-hint"><span data-i18n="manage.demand">Povpraševanje</span>: <b id="demandLabel" class="pos">visoko</b></div>
+          </div>
+          <div class="field">
+            <div class="field-row"><label for="priceVip" data-i18n="manage.vipPass">VIP heli-prevoz</label><output id="priceVipOut">€ 390</output></div>
+            <input type="range" id="priceVip" min="150" max="1200" step="10" value="390" />
+          </div>
+
+          <h3 class="section-title" data-i18n="manage.staff">Osebje</h3>
+          <div class="staff-list">
+            <div class="staff-row" data-staff="operators"><span data-i18n="staff.operators">Upravljavci žičnic</span><div class="stepper"><button data-step="-1">−</button><output>4</output><button data-step="1">+</button></div><small>€ 140/dan</small></div>
+            <div class="staff-row" data-staff="groomers"><span data-i18n="staff.groomers">Ratrakisti</span><div class="stepper"><button data-step="-1">−</button><output>1</output><button data-step="1">+</button></div><small>€ 180/dan</small></div>
+            <div class="staff-row" data-staff="patrol"><span data-i18n="staff.patrol">Reševalci</span><div class="stepper"><button data-step="-1">−</button><output>2</output><button data-step="1">+</button></div><small>€ 160/dan</small></div>
+            <div class="staff-row" data-staff="instructors"><span data-i18n="staff.instructors">Učitelji smučanja</span><div class="stepper"><button data-step="-1">−</button><output>2</output><button data-step="1">+</button></div><small>€ 150/dan</small></div>
+            <div class="staff-row" data-staff="service"><span data-i18n="staff.service">Gostinsko osebje</span><div class="stepper"><button data-step="-1">−</button><output>3</output><button data-step="1">+</button></div><small>€ 110/dan</small></div>
+          </div>
+
+          <h3 class="section-title" data-i18n="manage.operations">Obratovanje</h3>
+          <div class="toggles">
+            <label class="switch-row"><input type="checkbox" id="optSnowmaking" checked /><span class="switch"></span><span data-i18n="ops.snowmaking">Umetno zasneževanje</span></label>
+            <label class="switch-row"><input type="checkbox" id="optNightSki" /><span class="switch"></span><span data-i18n="ops.night">Nočna smuka (18:00–22:00)</span></label>
+            <label class="switch-row"><input type="checkbox" id="optGrooming" checked /><span class="switch"></span><span data-i18n="ops.grooming">Nočno teptanje prog</span></label>
+            <label class="switch-row"><input type="checkbox" id="optMusic" checked /><span class="switch"></span><span data-i18n="ops.music">Glasba v après-ski barih</span></label>
+          </div>
+
+          <h3 class="section-title" data-i18n="fest.title">Dogodki</h3>
+          <div class="build-grid compact">
+            <button class="build-card" data-fest="gig"><span class="bc-name" data-i18n="fest.gig">Koncert na Plaži</span><span class="bc-stats"></span><span class="bc-price"></span></button>
+            <button class="build-card" data-fest="cup"><span class="bc-name" data-i18n="fest.cup">Pokal Kravavca</span><span class="bc-stats"></span><span class="bc-price"></span></button>
+          </div>
+
+          <h3 class="section-title" data-i18n="manage.marketing">Marketing</h3>
+          <div class="build-grid compact">
+            <button class="build-card" data-campaign="local"><span class="bc-name" data-i18n="mkt.local">Lokalni radio</span><span class="bc-stats">+8 % · 3 dni</span><span class="bc-price">€ 8.000</span></button>
+            <button class="build-card" data-campaign="social"><span class="bc-name" data-i18n="mkt.social">Družbena omrežja</span><span class="bc-stats">+15 % · 5 dni</span><span class="bc-price">€ 25.000</span></button>
+            <button class="build-card" data-campaign="tv"><span class="bc-name" data-i18n="mkt.tv">TV oglas v DACH</span><span class="bc-stats">+35 % · 7 dni</span><span class="bc-price">€ 120.000</span></button>
+            <button class="build-card premium" data-campaign="worldcup"><span class="bc-name" data-i18n="mkt.worldcup">Tekma svetovnega pokala</span><span class="bc-stats">+80 % · 2 dni</span><span class="bc-price">€ 900.000</span></button>
+          </div>
+        </section>
+
+        <!-- ---------- RAZISKAVE ---------- -->
+        <section class="panel-view" data-view="research">
+          <div class="research-head">
+            <div><small data-i18n="research.points">Raziskovalne točke</small><strong id="researchPoints">0</strong></div>
+            <div class="research-active"><small data-i18n="research.active">V teku</small><span id="researchActive">—</span><div class="mini-bar"><div id="researchProgress" style="width:0%"></div></div></div>
+          </div>
+          <div class="tech-tree" id="techTree">
+            <div class="tech-col">
+              <h4 data-i18n="research.lifts">Žičnice</h4>
+              <button class="tech-node is-done" data-tech="detach"><strong data-i18n="tech.detach">Odklopni sistem</strong><small>✓</small></button>
+              <button class="tech-node" data-tech="bubble"><strong data-i18n="tech.bubble">Zaščitni mehurčki</strong><small>40 RT</small></button>
+              <button class="tech-node" data-tech="3s"><strong data-i18n="tech.3s">3S tehnologija</strong><small>120 RT</small></button>
+              <button class="tech-node" data-tech="vip"><strong data-i18n="tech.vip">VIP helikopterji</strong><small>200 RT</small></button>
+            </div>
+            <div class="tech-col">
+              <h4 data-i18n="research.snow">Sneg &amp; proge</h4>
+              <button class="tech-node" data-tech="cannons2"><strong data-i18n="tech.cannons2">Ventilatorski topovi</strong><small>30 RT</small></button>
+              <button class="tech-node" data-tech="winch"><strong data-i18n="tech.winch">Ratrak z vitlom</strong><small>60 RT</small></button>
+              <button class="tech-node" data-tech="snowfarm"><strong data-i18n="tech.snowfarm">Snow farming</strong><small>110 RT</small></button>
+              <button class="tech-node" data-tech="glacier"><strong data-i18n="tech.glacier">Zaščita ledenika</strong><small>180 RT</small></button>
+            </div>
+            <div class="tech-col">
+              <h4 data-i18n="research.guests">Gostje</h4>
+              <button class="tech-node" data-tech="skipass"><strong data-i18n="tech.skipass">RFID smučarska karta</strong><small>25 RT</small></button>
+              <button class="tech-node" data-tech="app"><strong data-i18n="tech.app">Mobilna aplikacija</strong><small>70 RT</small></button>
+              <button class="tech-node" data-tech="luxury"><strong data-i18n="tech.luxury">Luksuzni turizem</strong><small>150 RT</small></button>
+              <button class="tech-node" data-tech="worldcup"><strong data-i18n="tech.worldcupHost">Gostitelj FIS</strong><small>260 RT</small></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---------- FINANCE ---------- -->
+        <section class="panel-view" data-view="finance">
+          <div class="kpi-row">
+            <div class="kpi"><small data-i18n="fin.today">Danes</small><strong id="finToday" class="pos">€ 0</strong><em data-i18n="fin.profit">dobiček</em></div>
+            <div class="kpi"><small data-i18n="fin.season">Sezona</small><strong id="finSeason">€ 0</strong><em data-i18n="fin.revenue">prihodki</em></div>
+            <div class="kpi"><small data-i18n="fin.value">Vrednost</small><strong id="finValue">€ 0</strong><em data-i18n="fin.resort">smučišča</em></div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head"><strong data-i18n="fin.chart">Prihodki in odhodki (zadnjih 14 dni)</strong>
+              <div class="legend"><span class="lg lg-in" data-i18n="fin.in">prihodki</span><span class="lg lg-out" data-i18n="fin.out">odhodki</span></div>
+            </div>
+            <canvas id="financeChart" width="640" height="240"></canvas>
+          </div>
+          <h3 class="section-title" data-i18n="fin.breakdown">Razčlenitev</h3>
+          <ul class="breakdown" id="finBreakdown">
+            <li><span data-i18n="fin.tickets">Vozovnice</span><b id="finTickets">€ 0</b></li>
+            <li><span data-i18n="fin.food">Gostinstvo</span><b id="finFood">€ 0</b></li>
+            <li><span data-i18n="fin.parking">Parkiranje</span><b id="finParking">€ 0</b></li>
+            <li><span data-i18n="fin.rentals">Izposoja &amp; šola</span><b id="finRentals">€ 0</b></li>
+            <li><span data-i18n="fin.vip">VIP helikopter</span><b id="finVip">€ 0</b></li>
+            <li class="neg"><span data-i18n="fin.wages">Plače</span><b id="finWages">€ 0</b></li>
+            <li class="neg"><span data-i18n="fin.energy">Energija &amp; zasneževanje</span><b id="finEnergy">€ 0</b></li>
+            <li class="neg"><span data-i18n="fin.maintenance">Vzdrževanje</span><b id="finMaintenance">€ 0</b></li>
+          </ul>
+          <h3 class="section-title" data-i18n="fin.loans">Krediti</h3>
+          <div class="loan-row">
+            <button class="btn btn-ghost" data-loan="500000">+ € 500.000 <small>4,5 %</small></button>
+            <button class="btn btn-ghost" data-loan="2000000">+ € 2.000.000 <small>5,9 %</small></button>
+            <button class="btn btn-ghost" id="btnRepay" data-i18n="fin.repay">Odplačaj</button>
+          </div>
+          <div class="field-hint"><span data-i18n="fin.debt">Dolg</span>: <b id="finDebt">€ 0</b></div>
+        </section>
+
+        <!-- ---------- ZEMLJEVID ALP ---------- -->
+        <section class="panel-view" data-view="map">
+          <div class="alps-map" id="alpsMap">
+            <canvas id="alpsCanvas" width="640" height="360"></canvas>
+            <div class="alps-pins" id="alpsPins"></div>
+          </div>
+          <p class="field-hint" data-i18n="map.hint">Izberi smučišče: igra naloži resnični relief, satelitsko sliko in trase iz OpenStreetMap. Brez povezave se ustvari proceduralna gora.</p>
+          <div class="resort-list" id="resortList">
+            <button class="resort-item" data-resort="krvavec"><span class="ri-flag">SI</span><span class="ri-name">Kravavec</span><small>1.450–1.971 m</small><svg><use href="#i-chevron"/></svg></button>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- ============ NAČIN GRADNJE (postavitev) ============ -->
+    <div id="buildBar" class="build-bar glass hidden">
+      <div class="build-info">
+        <strong id="buildName">Štirisedežnica</strong>
+        <span id="buildHint" data-i18n="build.hintLift">Tapni spodnjo postajo, nato zgornjo.</span>
+      </div>
+      <strong id="buildCost" class="hidden"></strong>
+      <div class="build-actions">
+        <button id="buildCancel" class="btn btn-ghost" title="Prekliči" aria-label="Prekliči"><svg><use href="#i-close"/></svg></button>
+        <button id="spotPrev" class="btn btn-ghost hidden" aria-label="Prejšnje mesto"><svg><use href="#i-prev2"/></svg></button>
+        <button id="spotNext" class="btn btn-ghost hidden" aria-label="Naslednje mesto"><svg><use href="#i-next2"/></svg></button>
+        <button id="buildConfirm" class="btn btn-gold" disabled></button>
+      </div>
+    </div>
+
+    <!-- ============ KARTICA IZBRANEGA OBJEKTA ============ -->
+    <div id="contextCard" class="context-card glass hidden">
+      <div class="ctx-head">
+        <div><small id="ctxType">Žičnica</small><h3 id="ctxTitle">Sedežnica Vetranc</h3></div>
+        <button id="ctxClose" class="icon-btn ghost" aria-label="Zapri"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div id="ctxBody" class="ctx-body"></div>
+      <div id="ctxActions" class="ctx-actions"></div>
+    </div>
+
+    <!-- ============ HUD SMUČANJA ============ -->
+    <div id="skiHud" class="ski-hud hidden">
+      <div id="skiPadL" class="ski-pad l"><svg viewBox="0 0 64 64"><path d="M40 8 24 32l16 24" /><path d="M54 14 42 32l12 18" /></svg></div>
+      <div id="skiPadR" class="ski-pad r"><svg viewBox="0 0 64 64"><path d="m24 8 16 24-16 24" /><path d="m10 14 12 18-12 18" /></svg></div>
+      <div class="ski-bar">
+        <button id="skiExit" data-i18n-title="ski.exit" title="Nazaj v gradnjo" aria-label="Nazaj v gradnjo"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        <button id="skiRewind" data-i18n-title="ski.rewind" title="Previj nazaj" aria-label="Previj nazaj"><svg viewBox="0 0 24 24"><path d="M11 6 4 12l7 6zM20 6l-7 6 7 6z" fill="currentColor" /></svg></button>
+      </div>
+      <div class="ski-bar right">
+        <div id="skiStats" class="ski-stats"></div>
+        <button id="skiRadio" title="Radio" aria-label="Radio"><svg viewBox="0 0 32 32"><use href="#i-radio"/></svg></button>
+        <button id="skiCam" data-i18n-title="ski.zoom" title="Oddaljenost kamere" aria-label="Oddaljenost kamere"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="m15.5 15.5 5 5M8.5 11h5M11 8.5v5" /></svg></button>
+      </div>
+      <button id="skiMapBtn" class="mini" data-i18n-title="ski.map" title="Zemljevid" aria-label="Zemljevid"><canvas></canvas><i>S</i></button>
+      <div id="skiWhere" class="mini-where"></div>
+      <div id="skiTitle" class="ski-title"></div>
+      <div id="skiFloat" class="ski-float" aria-live="polite"></div>
+      <button id="skiMarker" class="ski-marker" tabindex="-1"></button>
+      <button id="skiLift" class="ski-liftbtn"></button>
+      <div id="skiArrow" class="ski-arrow"><svg viewBox="0 0 24 24"><path d="M5 4l14 8-14 8 4-8z" fill="currentColor" stroke="none" /></svg></div>
+      <div id="skiBanner" class="ski-banner"></div>
+      <div id="skiCoach" class="ski-coach"></div>
+      <button id="skiTuck" class="ski-tuck" aria-label="Smuk"><b id="skiKmh" class="ski-kmh">0</b><small>km/h</small><span data-i18n="ski.smuk">Smuk</span></button>
+      <div id="skiSnow" class="ski-snow"></div>
+      <div id="skiHp" class="ski-energy ski-hp" aria-live="off"><svg viewBox="0 0 24 24"><path d="M12 21C5 15.500 2.500 12 2.500 8.300 2.500 5.400 4.700 3.500 7.200 3.500c2 0 3.700 1.100 4.800 3 1.100-1.900 2.800-3 4.800-3 2.500 0 4.700 1.900 4.700 4.800 0 3.700-2.500 7.200-9.500 12.700z" fill="currentColor" stroke="none"/></svg><i><u></u></i><b></b></div>
+      <button id="skiBack" class="ski-liftbtn ski-back"></button>
+      <div id="skiEnergy" class="ski-energy" aria-live="off"><svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 9-13h-6z" fill="currentColor" stroke="none"/></svg><i><u></u></i><b></b></div>
+      <div id="skiGuide" class="ski-guide"></div>
+      <button id="skiSnack" class="ski-liftbtn ski-snack"></button>
+      <div id="liveCd" class="live-cd" aria-live="assertive"></div><span id="ghLab0" class="gh-lab"></span><span id="ghLab1" class="gh-lab"></span><span id="ghLab2" class="gh-lab"></span>
+      <div id="sarHud" class="cat-hud sar-hud"><b></b><i><u></u></i><small></small></div><div id="sarMark" class="sar-mark"><svg viewBox="0 0 24 24"><path d="M9.500 4h5v5.500H20v5h-5.500V20h-5v-5.500H4v-5h5.500z" fill="#fff" stroke="none"/></svg></div><button id="sarGo" class="ski-liftbtn sar-go"></button>
+      <div id="catHud" class="cat-hud"><b>0 %</b><i><u></u></i><small></small></div><canvas id="catMap" class="cat-map" aria-hidden="true"></canvas><button id="catBack" class="ski-liftbtn cat-back"></button>
+      <div id="skiMenu" class="ski-menu"></div>
+    </div>
+
+    <!-- ============ MODAL: OFFLINE ZASLUŽEK ============ -->
+    <div id="offlineModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="offlineTitle">
+      <div class="modal-card glass">
+        <div class="modal-glow"></div>
+        <h2 id="offlineTitle" data-i18n="offline.title">Dobrodošel nazaj!</h2>
+        <p><span data-i18n="offline.while">Medtem ko te ni bilo</span> (<b id="offlineTime">0 h 0 min</b>) <span data-i18n="offline.earned">je smučišče zaslužilo:</span></p>
+        <div class="offline-amount" id="offlineAmount">€ 0</div>
+        <div class="offline-stats">
+          <div><small data-i18n="offline.guests">Gostje</small><strong id="offlineGuests">0</strong></div>
+          <div><small data-i18n="offline.rides">Vožnje</small><strong id="offlineRides">0</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btnCollect" class="btn btn-ghost" data-i18n="offline.collect">Prevzemi</button>
+          <button id="btnCollect2x" class="btn btn-gold" data-i18n="offline.collect2x">Prevzemi ×2</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ MODAL: NASTAVITVE ============ -->
+    <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-card glass wide">
+        <div class="modal-head">
+          <h2 id="settingsTitle" data-i18n="settings.title">Nastavitve</h2>
+          <button class="icon-btn ghost" data-close="settingsModal" aria-label="Zapri"><svg><use href="#i-close"/></svg></button>
+        </div>
+        <div class="settings-grid">
+          <h3 class="set-h" data-l="look">Videz</h3>
+          <div class="looks" role="radiogroup" data-looks><button type="button" role="radio" data-look="light"><i class="lk lk-l"><b></b><u></u><s></s></i><span data-l="light">Svetel</span></button><button type="button" role="radio" data-look="dark"><i class="lk lk-d"><b></b><u></u><s></s></i><span data-l="dark">Temen</span></button></div>
+          <h3 class="set-h" data-l="sound">Zvok</h3>
+          <div class="toggles"><label class="switch-row"><input type="checkbox" id="setSound" checked /><span class="switch"></span><span data-i18n="settings.sound">Zvok in glasba</span></label><label class="switch-row"><input type="checkbox" id="setHaptics" checked /><span class="switch"></span><span data-i18n="settings.haptics">Vibracije (mobilno)</span></label></div>
+          <div class="field"><div class="field-row"><label for="setVolume" data-i18n="settings.volume">Glasnost</label><output id="setVolumeOut">70 %</output></div><input type="range" id="setVolume" min="0" max="100" value="70" /></div><div class="field"><div class="field-row"><label for="setMusic" data-l="music">Radio</label><output id="setMusicOut">70 %</output></div><input type="range" id="setMusic" min="0" max="100" value="70" /></div><div class="field"><div class="field-row"><label for="setSfx" data-l="sfx">Zvoki gore in smuči</label><output id="setSfxOut">80 %</output></div><input type="range" id="setSfx" min="0" max="100" value="80" /></div>
+          <h3 class="set-h" data-l="gfx">Slika</h3>
+          <div class="field">
+            <label for="setQuality" data-i18n="settings.quality">Kakovost grafike</label>
+            <select id="setQuality">
+              <option value="auto" data-i18n="q.auto">Samodejno</option>
+              <option value="low" data-i18n="q.low">Nizka (baterija)</option>
+              <option value="medium" data-i18n="q.medium">Srednja</option>
+              <option value="high" data-i18n="q.high">Visoka</option>
+              <option value="ultra" data-i18n="q.ultra">Ultra (PBR + vse)</option>
+            </select>
+          </div><div class="field">
+            <label for="setTerrainRes" data-i18n="settings.terrainRes">Ločljivost terena</label>
+            <select id="setTerrainRes">
+              <option value="128">128 × 128</option>
+              <option value="256" selected>256 × 256</option>
+              <option value="384">384 × 384</option>
+              <option value="512">512 × 512</option>
+            </select>
+          </div>
+          <div class="toggles"><label class="switch-row"><input type="checkbox" id="setShadows" checked /><span class="switch"></span><span data-i18n="settings.shadows">Realistične sence</span></label><label class="switch-row"><input type="checkbox" id="setBloom" checked /><span class="switch"></span><span data-i18n="settings.bloom">Bloom (bleščanje snega)</span></label><label class="switch-row"><input type="checkbox" id="setSsao" /><span class="switch"></span><span data-i18n="settings.ssao">Ambientna okluzija</span></label><label class="switch-row"><input type="checkbox" id="setSnowfall" checked /><span class="switch"></span><span data-i18n="settings.snowfall">Padanje snega</span></label><label class="switch-row"><input type="checkbox" id="setLiveWx" checked /><span class="switch"></span><span data-i18n="wx.set">Vreme kot zdaj na Kravavcu</span></label><label class="switch-row"><input type="checkbox" id="setRealData" checked /><span class="switch"></span><span data-i18n="settings.realData">Resnični podatki (DEM, satelit, OSM)</span></label></div>
+          <h3 class="set-h" data-l="lang">Jezik</h3>
+          <div class="lang-inline" role="group"><button class="chip" data-lang="sl">Slovenščina</button><button class="chip" data-lang="en">English</button><button class="chip" data-lang="de">Deutsch</button></div>
+          <div class="settings-footer">
+            <div class="fps-badge"><span data-i18n="settings.fps">FPS</span> <b id="fpsValue">—</b></div>
+            <button id="btnTutor" class="btn btn-ghost" data-tu="again"></button>
+            <button id="btnSave" class="btn btn-ghost" data-i18n="settings.save">Shrani igro</button>
+            <button id="btnReset" class="btn btn-danger" data-i18n="settings.reset">Nova igra</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ RADIO ============ -->
+    <div id="radioModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Radio">
+      <div class="modal-card glass radio-card">
+        <div class="modal-head"><h2>Radio</h2><button class="icon-btn ghost" id="radioClose" aria-label="Zapri"><svg><use href="#i-close"/></svg></button></div>
+        <div class="set">
+          <div class="set-now"><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div><strong id="raName"></strong><span id="raSong"></span></div><b id="raFreq"></b></div>
+          <div class="dial"><div class="dial-nums" aria-hidden="true"><span>88</span><span>92</span><span>96</span><span>100</span><span>104</span><span>108</span></div><div class="dial-ticks" aria-hidden="true"></div><div id="raMarks" aria-hidden="true"></div><u id="raNeedle"></u><input type="range" id="raDial" min="88" max="108" step="0.1" aria-label="Frekvenca" /></div>
+          <div class="set-news"><p id="raNews"></p></div>
+          <div class="set-btns"><button id="raPrev" class="btn btn-ghost" aria-label="Prejšnja postaja"><svg><use href="#i-prev"/></svg></button><button id="raPower" class="btn btn-gold"></button><button id="raNext" class="btn btn-ghost" aria-label="Naslednja postaja"><svg><use href="#i-next"/></svg></button></div>
+        </div>
+        <div class="stations" id="raList"></div>
+        <div class="live"><p data-l="live"></p><div id="raLive"></div></div>
+      </div>
+    </div>
+    <button id="radioNow" class="radio-now" tabindex="-1"></button>
+
+    <!-- Obvestila in namigi -->
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <div id="tooltip" class="tooltip glass hidden"></div>
+  </div>
+
+  <noscript>
+    <div class="fatal"><div class="glass fatal-card"><h2>JavaScript je izklopljen</h2><p>Alpine Tycoon 3.3 potrebuje JavaScript in WebGL.</p></div></div>
+  </noscript>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
