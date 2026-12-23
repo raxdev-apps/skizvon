@@ -80,7 +80,7 @@ const LIFT_VIS = {
   gondola: { gauge: 3.4, hang: 1.6, seatColor: 0xc9302c, towerColor: 0xdfe4ea, tr: 1.5 }
 };
 
-const JACKETS = [0xe63946, 0xf4a261, 0x2a9d8f, 0x264653, 0xe9c46a, 0x3a86ff, 0x8338ec, 0xff006e, 0x06d6a0, 0xf1f1f1, 0x1d1d1f, 0xfb5607, 0x00b4d8, 0x9b2226];
+const JACKETS = [0xd6303f, 0xe2722c, 0x2a9d8f, 0x264653, 0xcf9d2f, 0x3a86ff, 0x8338ec, 0xff006e, 0x06d6a0, 0xf1f1f1, 0x1d1d1f, 0xfb5607, 0x00b4d8, 0x9b2226];
 const CARS = [0xf1f2f4, 0x1c1e22, 0x8a9099, 0x3b4a5c, 0x9b1d20, 0x1f4e8c, 0xc8ccd2, 0x2f3b2c, 0x6d4c33, 0xd8d2c4];
 
 /* palete neba glede na višino sonca (stopinje) */
@@ -173,9 +173,9 @@ function mergeGeos(list) {
   let n = 0;
   for (const g of list) n += g.attributes.position.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  let o = 0;
+  let o = 0; const tags = [];
   for (const g of list) {
-    const c = g.attributes.position.count;
+    const c = g.attributes.position.count; tags.push([c, g.userData.mt, g.attributes.aM && g.attributes.aM.array]);
     pos.set(g.attributes.position.array, o * 3);
     nor.set(g.attributes.normal.array, o * 3);
     if (g.attributes.color) col.set(g.attributes.color.array, o * 3);
@@ -187,6 +187,7 @@ function mergeGeos(list) {
   out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   out.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   out.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  out.setAttribute("aM", matAttr(col, n, tags));
   out.computeBoundingSphere();
   out.computeBoundingBox();
   return out;
@@ -588,9 +589,9 @@ function riderGeometry() {
 /** Avto (dolžina vzdolž z) */
 function carGeometry() {
   const p = [];
-  p.push(P(Box(1.82, 0.85, 4.3), 0xffffff, 0, 0.72, 0));
+  p.push(PM(10, P(Box(1.82, 0.85, 4.3), 0xffffff, 0, 0.72, 0)));
   p.push(P(Box(1.62, 0.7, 2.3), 0x222831, 0, 1.47, -0.2));
-  p.push(P(Box(1.5, 0.08, 2.0), 0xffffff, 0, 1.86, -0.2));
+  p.push(PM(10, P(Box(1.5, 0.08, 2.0), 0xffffff, 0, 1.86, -0.2)));
   for (const sx of [-0.85, 0.85]) for (const sz of [-1.35, 1.35]) {
     p.push(P(Cyl(0.34, 0.34, 0.25, 10), 0x111214, sx, 0.34, sz, 0, 0, Math.PI / 2));
   }
@@ -647,8 +648,8 @@ function chaletWindowsGeometry(variant) {
    5. MATERIALI
    ===================================================================== */
 function createMaterials() {
-  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.05 });
-  vc.onBeforeCompile = (sh) => {
+  const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.0 });
+  const fx = (sh) => {
     Object.assign(sh.uniforms, { uFxOn: SKI_FX.on, uFxCam: SKI_FX.cam, uFxSki: SKI_FX.ski });
     sh.vertexShader = "varying vec3 vFxPos;\n" + sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
       vec4 fxP = vec4(transformed, 1.0);
@@ -667,14 +668,14 @@ function createMaterials() {
         }
       }`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.26;");      // odboj svetlobe s snega v senčne strani
   };
-  vc.customProgramCacheKey = () => "vc-fx-v2";
-  const vcMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.6 });
+  vc.onBeforeCompile = (sh) => { fx(sh); realize(sh, false); }; vc.customProgramCacheKey = () => "vc-real-1";
+  const vcMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0 }); vcMetal.onBeforeCompile = vc.onBeforeCompile; vcMetal.customProgramCacheKey = vc.customProgramCacheKey;
   const window = new THREE.MeshStandardMaterial({ color: 0x1b2533, roughness: 0.25, metalness: 0.2, emissive: new THREE.Color(0xffb35c), emissiveIntensity: 0 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fd6ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.38, depthWrite: false });
   // okna: brez boja globin s steno, daleč stran mirnejša svetloba (drobne svetle pike bi utripale)
   window.polygonOffset = true; window.polygonOffsetFactor = -3; window.polygonOffsetUnits = -6;
   const calm = (m, k) => { m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n totalEmissiveRadiance *= mix(1.0, ${k}, smoothstep(40.0, 330.0, length(vViewPosition)));`); }; m.customProgramCacheKey = () => "calm" + k; };
-  calm(window, "0.3");
+
   const lamp = new THREE.MeshStandardMaterial({ color: 0x333333, emissive: new THREE.Color(0xfff0c8), emissiveIntensity: 0 });
   const lampRed = new THREE.MeshStandardMaterial({ color: 0x330000, emissive: new THREE.Color(0xff2a2a), emissiveIntensity: 0 });
   const lampAmber = new THREE.MeshStandardMaterial({ color: 0x332200, emissive: new THREE.Color(0xffa020), emissiveIntensity: 0 });
@@ -686,8 +687,9 @@ function createMaterials() {
   const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6ee7a8, transparent: true, opacity: 0.45, depthWrite: false });
   const ghostBad = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
   const road = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.9 });
+  { calm(window, "0.24"); const k0 = window.onBeforeCompile; window.onBeforeCompile = (sh) => { k0(sh); sh.uniforms.uSkyK = MATS.sky; sh.fragmentShader = SKY_GLSL + sh.fragmentShader.replace("#include <opaque_fragment>", "{ vec3 Vn = normalize(vViewPosition), Rw = inverseTransformDirection(reflect(-Vn, normal), viewMatrix); float fr = (0.16 + 0.7 * pow(1.0 - clamp(dot(Vn, normal), 0.0, 1.0), 3.5)) * (1.0 - clamp(emissive.r, 0.0, 1.0)); outgoingLight = mix(outgoingLight, skyRef(Rw), fr); }\n#include <opaque_fragment>"); }; window.customProgramCacheKey = () => "win-ref"; }
   calm(lamp, "0.22"); calm(lampRed, "0.35");
-  const tree = treeMaterial(vc), house = houseMaterial(vc), pane = paneMaterial(), guest = guestMaterial(vc);
+  const tree = treeMaterial({ onBeforeCompile: fx }), house = houseMaterial(fx), pane = paneMaterial(), guest = guestMaterial(vc); glassReal(glass, "cab"); glassReal(bubble, "bub");
   return { vc, tree, house, pane, guest, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
 }
 
@@ -2309,9 +2311,9 @@ class World3D {
 
     // --- stebri ---
     const towers = plan.towers;
-    let bCols = null, bArms = null;
+    let bCols = null, bArms = null, armsHi = null;
     if (towers.length) {
-      const colG = mergeGeos([P(Cyl(0.32 * (V.tr || 1), 0.55 * (V.tr || 1), 1, 10), V.towerColor, 0, 0.5, 0)]);
+      const colG = mergeGeos([PM(8, P(Cyl(0.32 * (V.tr || 1), 0.55 * (V.tr || 1), 1, 20), V.towerColor, 0, 0.5, 0))]), footG = mergeGeos([PM(12, P(Box(2.1 * (V.tr || 1), 1.6, 2.1 * (V.tr || 1)), 0xc4c1b8, 0, -0.55, 0)), PM(8, P(Cyl(0.78 * (V.tr || 1), 0.78 * (V.tr || 1), 0.08, 12), V.towerColor, 0, 0.3, 0))]);
       const armG = mergeGeos([
         P(Box(gauge + 1.6, 0.45, 0.5), V.towerColor, 0, 0, 0),
         P(Box(0.5, 0.35, 2.2), 0x3a3f47, gauge / 2, -0.4, 0),
@@ -2329,13 +2331,15 @@ class World3D {
         _m4.compose(_v1.set(tw.x, g0 + tw.h, tw.z), _q, _sc.set(1, 1, 1));
         arms.setMatrixAt(i, _m4);
       });
+      const feet = new THREE.InstancedMesh(footG, this.mats.vc, towers.length); towers.forEach((tw, i) => { _m4.compose(_v1.set(tw.x, gy(tw.x, tw.z), tw.z), _q, _sc.set(1, 1, 1)); feet.setMatrixAt(i, _m4); }); feet.computeBoundingSphere(); feet.receiveShadow = true; group.add(feet);
       cols.castShadow = arms.castShadow = true;
       cols.computeBoundingSphere();
       arms.computeBoundingSphere();
       group.add(cols, arms);
       bCols = cols; bArms = arms;
+      armsHi = new THREE.InstancedMesh(towerHead(gauge, V.towerColor), this.mats.vc, Math.min(6, towers.length)); armsHi.count = 0; armsHi.visible = false; armsHi.frustumCulled = false; armsHi.castShadow = true; group.add(armsHi);
       if (V.padColor) {                                                       // blazine ob vznožju stebrov
-        const pads = new THREE.InstancedMesh(mergeGeos([P(Cyl(0.85, 0.9, 2.4, 12), V.padColor, 0, 0.7, 0)]), this.mats.vc, towers.length);
+        const pads = new THREE.InstancedMesh(mergeGeos([PM(13, P(Cyl(0.85, 0.9, 2.4, 16), V.padColor, 0, 0.9, 0))]), this.mats.vc, towers.length);
         towers.forEach((tw, i) => { _m4.compose(_v1.set(tw.x, gy(tw.x, tw.z), tw.z), _q, _sc.set(1, 1, 1)); pads.setMatrixAt(i, _m4); });
         pads.computeBoundingSphere(); group.add(pads);
       }
@@ -2461,7 +2465,7 @@ class World3D {
       gaugeHalf: gauge / 2,
       isTbar: vis.carrier === "tbar",
       stations: [st1, st2],
-      cols: bCols, arms: bArms, cable, towersPos: towers.map((q) => ({ x: q.x, z: q.z, g: gy(q.x, q.z), h: q.h }))
+      cols: bCols, arms: bArms, armsHi, yaw, cable, towersPos: towers.map((q) => ({ x: q.x, z: q.z, g: gy(q.x, q.z), h: q.h }))
     };
     this.lifts.set(lift.id, rec);
     this._updateLift(rec, 0);
@@ -2612,7 +2616,7 @@ class World3D {
     const T = LIFT_TYPES[type];
     const vis = T.visual;
     const meshes = [];
-    let body, extra = null, pole = null;
+    let body, extra = null, pole = null, hi = null, hiG = null;
     if (vis.carrier === "gondola") {
       const cabin = vis.cabinColor || 0xc9302c;
       const g = mergeGeos([
@@ -2626,9 +2630,9 @@ class World3D {
         P(Box(0.1, 1.15, 0.1), cabin, 0.92, -2.12, -0.82),
         P(Box(0.1, 1.15, 0.1), cabin, -0.92, -2.12, -0.82)
       ]);
+      hiG = gondolaGeo(cabin);
       body = new THREE.InstancedMesh(g, this.mats.vc, count);
-      const gg = new THREE.BoxGeometry(1.86, 1.1, 1.66);
-      gg.translate(0, -2.1, 0);
+      const gg = gondolaGlass();
       extra = new THREE.InstancedMesh(gg, this.mats.glass, count);
     } else if (vis.carrier === "tbar") {
       const tg = mergeGeos([P(Box(1.1, 0.08, 0.08), 0x2a2f36, 0, 0, 0), P(Box(0.08, 0.3, 0.08), 0x2a2f36, 0, 0.15, 0)]);
@@ -2638,7 +2642,7 @@ class World3D {
     } else {
       const seats = T.seats;
       const w = seats * 0.62 + 0.2;
-      const sc = V.seatColor;
+      const sc = liftDark(V.seatColor);
       const parts = [
         P(Box(0.4, 0.28, 0.32), 0x2a2f36, 0, 0, 0),
         P(Box(0.1, V.hang - 0.2, 0.1), 0x5b6573, 0, -(V.hang - 0.2) / 2, -0.15),
@@ -2652,22 +2656,24 @@ class World3D {
       ];
       if (vis.heated) parts.push(P(Box(w * 0.9, 0.04, 0.5), 0xff6a2a, 0, -V.hang - 0.02, 0.1));
       body = new THREE.InstancedMesh(mergeGeos(parts), this.mats.vc, count);
+      hiG = chairGeo(seats, V, vis.heated);
       if (vis.bubble && V.bubble !== false) {
         const bg = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
         bg.scale(w * 0.55, 1.0, 0.85);
         bg.rotateX(-Math.PI * 0.42);
         bg.translate(0, -V.hang + 0.55, 0.05);
-        extra = new THREE.InstancedMesh(bg, V.bubble ? Object.assign(this.mats.bubble.clone(), { color: new THREE.Color(V.bubble), opacity: 0.62 }) : this.mats.bubble, count);
+        extra = new THREE.InstancedMesh(bg, V.bubble ? glassReal(Object.assign(this.mats.bubble.clone(), { color: new THREE.Color(V.bubble), opacity: 0.62 }), "bub") : this.mats.bubble, count);
       }
     }
-    for (const m of [body, extra, pole]) {
+    if (hiG) { hi = new THREE.InstancedMesh(hiG, this.mats.vc, Math.min(count, { 2500: 3, 7000: 6, 14000: 10, 24000: 16 }[this.q.trees] || 6)); hi.count = 0; }
+    for (const m of [body, extra, pole, hi]) {
       if (!m) continue;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
       m.castShadow = m !== extra;
       meshes.push(m);
     }
-    return { body, extra, pole, meshes, type: vis.carrier };
+    return { body, extra, pole, hi, meshes, type: vis.carrier };
   }
 
   _buildQueue(A, dx, dz, rx, rz, vis) {
@@ -2728,7 +2734,7 @@ class World3D {
     L.wheels[1].rotation.y += wheelSpin;
     const cb = L.carrier;
     const gy = this.gy;
-    let riderIdx = 0;
+    let riderIdx = 0, nHi = 0; const rHi = this.q.trees > 7000 ? 8100 : 3600;
     const seats = L.seatsPer;
     const shown = L.buildK === undefined ? L.count : Math.floor(L.count * L.buildK);
     for (let i = 0; i < L.count; i++) {
@@ -2763,7 +2769,9 @@ class World3D {
         _q2.setFromAxisAngle(_v2.set(hz, 0, -hx), sway);
         _q.premultiply(_q2);
         _m4.compose(_v1.set(x, y, z), _q, _sc.set(1, 1, 1));
-        cb.body.setMatrixAt(i, _m4);
+        const c = this.camera.position, near = cb.hi && nHi < cb.hi.instanceMatrix.count && (x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2 < rHi;
+        if (near) cb.hi.setMatrixAt(nHi++, _m4);
+        cb.body.setMatrixAt(i, near ? _zero : _m4);
         if (cb.extra) cb.extra.setMatrixAt(i, _m4);
       }
       // potniki
@@ -2781,9 +2789,15 @@ class World3D {
             _v3.set(lat, -L.hang + 0.05, 0.1).applyQuaternion(_q);
             _m4.compose(_v1.set(x + _v3.x, y + _v3.y, z + _v3.z), _q, _sc.set(1, 1, 1));
           }
+          if (this._near && this._near[0].cap) { L.riders.getColorAt(ri, _c); if (this._nearPut(cb.type === "tbar" ? 1 : 0, _m4, _c)) { L.riders.setMatrixAt(ri, _zero); continue; } }
           L.riders.setMatrixAt(ri, _m4);
         }
       }
+    }
+    if (cb.hi) { cb.hi.count = nHi; cb.hi.visible = nHi > 0; if (nHi) cb.hi.instanceMatrix.needsUpdate = true; }
+    if (L.armsHi && (L._tn = (L._tn || 0) + 1) % 12 === 1) {      // glave najbližjih stebrov
+      const c = this.camera.position; let n = 0; L.towersPos.forEach((t, i) => { const near = i < L.arms.count && n < L.armsHi.instanceMatrix.count && (t.x - c.x) ** 2 + (t.z - c.z) ** 2 + (t.g + t.h - c.y) ** 2 < rHi * 1.3; _m4.compose(_v1.set(t.x, t.g + t.h, t.z), _q.setFromAxisAngle(_up, L.yaw), _sc.set(1, 1, 1)); if (near) L.armsHi.setMatrixAt(n++, _m4); L.arms.setMatrixAt(i, near ? _zero : _m4); });
+      L.armsHi.count = n; L.armsHi.visible = n > 0; if (n || L._tp) { L.armsHi.instanceMatrix.needsUpdate = L.arms.instanceMatrix.needsUpdate = true; } L._tp = n;
     }
     cb.body.instanceMatrix.needsUpdate = true;
     if (cb.extra) cb.extra.instanceMatrix.needsUpdate = true;
@@ -2798,7 +2812,7 @@ class World3D {
         const bob = Math.abs(Math.sin(this.time * 2.2 + sl.phase)) * 0.04;
         const shuffle = L.running ? Math.sin(this.time * 0.9 + sl.phase) * 0.12 : 0;
         _m4.compose(_v1.set(sl.x + L.dir.x * shuffle, sl.y + bob, sl.z + L.dir.z * shuffle), _q.setFromAxisAngle(_up, sl.yaw), _sc.set(1, 1, 1));
-        q.mesh.setMatrixAt(i, _m4);
+        if (q.mesh.instanceColor) q.mesh.getColorAt(i, _c); else _c.set(0xffffff); q.mesh.setMatrixAt(i, this._nearPut(1, _m4, _c) ? _zero : _m4);
       }
       q.mesh.instanceMatrix.needsUpdate = true;
     }
@@ -3310,7 +3324,7 @@ class World3D {
       const lean = -Math.cos(this.time * sk.freq * 6.28 + sk.phase) * 0.35;
       _q.setFromEuler(_e.set(0.12, yaw, lean, "YXZ"));
       _m4.compose(_v1.set(x, gy(x, z) + 0.05, z), _q, _sc.set(1, 1, 1));
-      C.mesh.setMatrixAt(i, _m4);
+      C.mesh.getColorAt(i, _c); C.mesh.setMatrixAt(i, this._nearPut(1, _m4, _c) ? _zero : _m4);
       // pršec pri hitrem zavijanju
       if (Math.abs(carve) > 0.97 && Math.random() < 0.08 && this.spray) {
         this.spray.emit(x, gy(x, z) + 0.3, z, (Math.random() - 0.5) * 2, 1.2, (Math.random() - 0.5) * 2, 0.7, 0.35, 0.8, 0.6, 3);
@@ -3718,6 +3732,7 @@ class World3D {
     }
 
     // nočne luči
+    if (this.terrainUniforms) MATS.sky.value.copy(this.terrainUniforms.uSunCol.value).multiplyScalar(1 / Math.max(1, this.terrainUniforms.uSunCol.value.r)).multiplyScalar(1 - 0.9 * smoothstep(0.1, 0.8, N));
     this.mats.pane.emissiveIntensity = this.mats.window.emissiveIntensity = smoothstep(0.15, 0.7, N) * 1.9;
     if (this.glow) { this.glow.visible = N > 0.2; this.glow.material.uniforms.uK.value = smoothstep(0.2, 0.75, N); this.glow.material.uniforms.uH.value = this.renderer ? this.renderer.domElement.height : 800; }
     const lampsOn = smoothstep(0.35, 0.75, N);
@@ -4201,8 +4216,8 @@ class World3D {
     this._updateEnvironment(dt);
     this.sky.position.copy(this.camera.position);
     this.sky.scale.setScalar(this.camera.far * 0.9);
-    for (const L of this.lifts.values()) this._updateLift(L, sdt);
-    this._updateCrowd(sdt);
+    this._nearBegin(); for (const L of this.lifts.values()) this._updateLift(L, sdt);
+    this._updateCrowd(sdt); this._nearEnd();
     this._updatePlaza(dt); this._updateLife(dt); this._updateSun(dt);
     this._updateParking(dt);
     this._updateGroomers(sdt); this._updateGuns(dt);

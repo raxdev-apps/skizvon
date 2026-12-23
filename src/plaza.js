@@ -55,10 +55,16 @@ Object.assign(World3D.prototype, {
     parts.push(mergeGeos(fence));
 
     // sodi, mize, ležalniki (plaža!)
-    const barrel = () => [P(Cyl(0.42, 0.36, 1.05, 12), 0x7a4b2c, 0, 0.52, 0), P(Cyl(0.44, 0.44, 0.06, 12), 0x3a3d44, 0, 0.8, 0), P(Cyl(0.62, 0.62, 0.07, 14), WOOD2, 0, 1.08, 0), P(Cyl(0.05, 0.05, 0.16, 6), 0xf2c14a, 0.2, 1.2, 0.1), P(Cyl(0.05, 0.05, 0.16, 6), 0xb02a37, -0.2, 1.2, -0.05)];
+    const barrel = () => [PM(15, shell([[0, 0.72, 0.72], [0.2, 0.84, 0.84], [0.52, 0.9, 0.9], [0.84, 0.84, 0.84], [1.05, 0.74, 0.74]], 0x8a5a38, 15, { n: 18, e: 1 })), ...[0.16, 0.36, 0.7, 0.9].map((y) => PM(8, P(Cyl(0.44 - Math.abs(y - 0.52) * 0.09, 0.44 - Math.abs(y - 0.52) * 0.09, 0.05, 18), 0x4a4f56, 0, y, 0))), P(Cyl(0.62, 0.62, 0.07, 14), WOOD2, 0, 1.08, 0), P(Cyl(0.05, 0.05, 0.16, 6), 0xf2c14a, 0.2, 1.2, 0.1), P(Cyl(0.05, 0.05, 0.16, 6), 0xb02a37, -0.2, 1.2, -0.05)];
     const picnic = () => [P(Box(2.2, 0.08, 0.8), WOOD2, 0, 0.8, 0), P(Box(2.2, 0.07, 0.32), WOOD2, 0, 0.46, 0.78), P(Box(2.2, 0.07, 0.32), WOOD2, 0, 0.46, -0.78), P(Box(0.1, 0.8, 1.7), WOOD, 0.8, 0.4, 0), P(Box(0.1, 0.8, 1.7), WOOD, -0.8, 0.4, 0), P(Cyl(0.06, 0.05, 0.18, 6), 0xf2c14a, 0.4, 0.92, 0.1), P(Cyl(0.06, 0.05, 0.18, 6), 0xf2c14a, -0.5, 0.92, -0.1), P(Cyl(0.16, 0.16, 0.04, 10), 0xffffff, 0, 0.86, 0.12)];
-    const lounger = (c) => [P(Box(0.62, 0.06, 1.1), c, 0, 0.38, 0.15, 0.12, 0, 0), P(Box(0.62, 0.06, 0.95), c, 0, 0.74, -0.68, 1.05, 0, 0), P(Box(0.12, 0.065, 1.1), 0xffffff, 0, 0.39, 0.15, 0.12, 0, 0), P(Box(0.05, 0.05, 1.6), WOOD2, 0.33, 0.26, -0.1, 0.3, 0, 0), P(Box(0.05, 0.05, 1.6), WOOD2, -0.33, 0.26, -0.1, 0.3, 0, 0)];
-    const parasol = (c) => { const g = [P(Cyl(0.05, 0.05, 2.7, 6), 0xe9e4da, 0, 1.35, 0), P(Cone(1.9, 0.75, 8), c, 0, 2.75, 0), P(Cone(1.25, 0.5, 8), SNOW, 0, 2.98, 0)]; return g; };
+    const lounger = (c) => {      // leseni okvir in napeto platno
+      const F = new Flesh(1), L2 = [[0.72, 0.42], [0.45, 0.33], [0.1, 0.27], [-0.2, 0.3], [-0.42, 0.44], [-0.62, 0.72], [-0.84, 1.08]], P2 = [], N2 = []; for (const s of [1, -1]) L2.forEach(([z, y], i) => { const a = L2[Math.max(0, i - 1)], b = L2[Math.min(L2.length - 1, i + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy); for (const x of s > 0 ? [-0.29, -0.06, 0.06, 0.29] : [0.29, 0.06, -0.06, -0.29]) { P2.push([x, y - (0.29 - Math.abs(x)) * 0.06, z]); N2.push([0, (-dz / l) * s, (dy / l) * s]); } });
+      F.grid(P2.slice(0, 28), N2.slice(0, 28), 7, 3, c); F.grid(P2.slice(28), N2.slice(28), 7, 3, c); const g = [PM(13, F.geo())];
+      for (const s of [-1, 1]) g.push(PM(7, P(Box(0.05, 0.06, 1.5), WOOD2, s * 0.33, 0.33, 0.02, 0.18)), PM(7, P(Box(0.05, 0.06, 1.32), WOOD2, s * 0.33, 0.62, -0.42, 1.02)), PM(7, P(Box(0.05, 0.5, 0.05), WOOD2, s * 0.33, 0.2, 0.55, -0.2)), PM(7, P(Box(0.09, 0.03, 0.7), WOOD2, s * 0.35, 0.56, 0.0))); g.push(PM(7, P(Box(0.7, 0.05, 0.05), WOOD2, 0, 0.42, 0.72)), PM(7, P(Box(0.7, 0.05, 0.05), WOOD2, 0, 1.1, -0.85))); return g; };
+    const parasol = (c) => {      // osem krpic platna, napetih med rebri, z volančkom
+      const canopy = (R0, y0, h, hex, mt, drop) => { const F = new Flesh(1), n = 32, rows = [0.02, 0.3, 0.6, 0.85, 1]; for (const sd of [1, -1]) { const P2 = [], N2 = []; [...rows, ...(drop ? [1.001, 1.002] : [])].forEach((q, i) => { for (let j = 0; j <= n; j++) { const a = (j / n) * 6.2832 * sd, f = Math.abs(Math.cos(a * 4)), rr = R0 * Math.min(q, 1) * (1 - 0.07 * (1 - f) * q), y = y0 + h * (1 - Math.pow(Math.min(q, 1), 1.25)) - (1 - f) * 0.06 * q - (i === rows.length ? 0.1 : i > rows.length ? 0.19 + 0.02 * Math.sin(a * 16) : 0); P2.push([Math.cos(a) * rr, y, Math.sin(a) * rr]); const v = i >= rows.length; N2.push([Math.cos(a) * (v ? 1 : 0.42) * sd, (v ? 0 : 0.9) * sd, Math.sin(a) * (v ? 1 : 0.42) * sd]); } }); F.grid(P2, N2, P2.length / (n + 1), n, hex); } return PM(mt, F.geo()); };
+      const g = [PM(7, P(Cyl(0.035, 0.04, 3.1, 10), WOOD2, 0, 1.55, 0)), PM(12, P(Cyl(0.36, 0.42, 0.14, 16), 0x9a9c98, 0, 0.07, 0)), canopy(1.95, 2.4, 0.72, c, 13, true), canopy(1.35, 2.72, 0.46, SNOW, 4, false), P(Sph(0.06, 8, 6), WOOD2, 0, 3.16, 0)];
+      for (let i = 0; i < 8; i++) { const a = i * 0.7854; g.push(pipe([[Math.cos(a) * 0.06, 2.35, Math.sin(a) * 0.06], [Math.cos(a) * 1.0, 2.72, Math.sin(a) * 1.0]], 0.012, WOOD2, 5, 7)); } return g; };
     for (const [x, z] of [[-7, -27], [-2, -30], [5, -28], [8.6, -21], [-8.8, -17], [9, -13], [-7.5, -9], [0, -8]].slice(0, level > 1 ? 8 : 6)) { put(barrel(), x, z); for (let k = 0; k < 4; k++) stand(x + Math.cos(k * 1.6 + x) * 1.05, z + Math.sin(k * 1.6 + x) * 1.05, 0.7); }
     const cols = [0xc8232f, 0xe9e4da, 0xc8232f, 0xe9e4da, 0x2f3b46];
     // lesena ploščad pod šankom in mizami
@@ -91,9 +97,11 @@ Object.assign(World3D.prototype, {
     // stopnja 3: DJ oder, plesišče, lučke
     if (level > 2) {
       hut(-9.8, 13.8, Math.PI / 2, 0xc98a3a, "PALAČINKE & VROČA ČOKOLADA", "#7a4a18", "#fff1d6");
-      const st = [P(Box(11, 1, 6), 0x33302f, 0, 0.5, 0), P(Box(11.2, 0.12, 6.2), WOOD2, 0, 1.05, 0), P(Box(3.4, 1.05, 0.9), 0x15171c, 0, 1.6, 1.2), P(Box(1, 0.12, 0.6), 0x8f98a6, -0.8, 2.18, 1.2), P(Box(1, 0.12, 0.6), 0x8f98a6, 0.8, 2.18, 1.2)];
-      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) st.push(P(Box(1.5, 1.35, 1.2), 0x121317, s * 4.5, 1.78 + i * 1.4, 1.6), P(Cyl(0.5, 0.5, 0.08, 14), 0x3c4048, s * 4.5, 1.78 + i * 1.4, 2.22, Math.PI / 2, 0, 0)); st.push(P(Box(0.35, 6.4, 0.35), 0xb5bdc8, s * 5.6, 3.2, -2.4), P(Box(0.35, 6.4, 0.35), 0xb5bdc8, s * 5.6, 3.2, 2.6), P(Box(0.3, 0.3, 5), 0xb5bdc8, s * 5.6, 6.3, 0)); }
-      st.push(P(Box(11.5, 0.35, 0.35), 0xb5bdc8, 0, 6.3, 2.6), P(Box(11.5, 0.35, 0.35), 0xb5bdc8, 0, 6.3, -2.4), P(Box(12.4, 0.25, 6), 0x3b3f47, 0, 6.6, 0), P(Box(12.2, 0.22, 5.8), SNOW, 0, 6.8, 0), P(Box(11, 4.8, 0.12), 0x1b1430, 0, 3.6, -2.5));
+      const truss = (st, a, b) => { const d = b.map((v, i) => v - a[i]), l = Math.hypot(...d), ax = Math.abs(d[1]) > l * 0.7 ? 1 : Math.abs(d[0]) > l * 0.7 ? 0 : 2, U = ax === 0 ? 1 : 0, V2 = ax === 2 ? 1 : 2, o = (p, u, v) => { const q = [...p]; q[U] += u; q[V2] += v; return q; }, n = Math.round(l / 0.45); for (const u of [-0.15, 0.15]) for (const v of [-0.15, 0.15]) st.push(pipe([o(a, u, v), o(b, u, v)], 0.026, 0xb5bdc8, 6)); for (let i = 0; i < n; i++) { const p = a.map((v, k) => v + (d[k] * i) / n), q = a.map((v, k) => v + (d[k] * (i + 1)) / n), s = i % 2 ? 1 : -1; for (const w of [-0.15, 0.15]) st.push(pipe([o(p, w, 0.15 * s), o(q, w, -0.15 * s)], 0.013, 0xb5bdc8, 4), pipe([o(p, 0.15 * s, w), o(q, -0.15 * s, w)], 0.013, 0xb5bdc8, 4)); } };
+      const st = [PM(13, P(Box(11, 1, 6), 0x26262a, 0, 0.5, 0)), P(Box(11.2, 0.12, 6.2), WOOD2, 0, 1.05, 0), P(Box(3.4, 1.05, 0.9), 0x15171c, 0, 1.6, 1.2), P(Box(1, 0.12, 0.6), 0x8f98a6, -0.8, 2.18, 1.2), P(Box(1, 0.12, 0.6), 0x8f98a6, 0.8, 2.18, 1.2)];
+      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) st.push(PM(14, P(Box(1.5, 1.35, 1.2), 0x1d1f24, s * 4.5, 1.78 + i * 1.4, 1.6)), PM(16, P(Box(1.36, 1.2, 0.04), 0x2b2f36, s * 4.5, 1.78 + i * 1.4, 2.21)), PM(13, P(Cyl(0.46, 0.46, 0.03, 20), 0x14161a, s * 4.5, 1.7 + i * 1.4, 2.24, Math.PI / 2, 0, 0)), PM(10, P(new THREE.TorusGeometry(0.47, 0.035, 6, 22), 0x3c4048, s * 4.5, 1.7 + i * 1.4, 2.25)), softBox(0.34, 0.34, 0.12, 0x33373e, 14, 1).translate(s * 4.5, 1.7 + i * 1.4, 2.25)); for (const z of [-2.4, 2.6]) truss(st, [s * 5.6, 0, z], [s * 5.6, 6.4, z]); truss(st, [s * 5.6, 6.3, -2.4], [s * 5.6, 6.3, 2.6]); }
+      truss(st, [-5.6, 6.3, 2.6], [5.6, 6.3, 2.6]); truss(st, [-5.6, 6.3, -2.4], [5.6, 6.3, -2.4]);
+      st.push(PM(11, P(Box(12.4, 0.25, 6), 0x4a4f57, 0, 6.6, 0)), P(Box(12.2, 0.22, 5.8), SNOW, 0, 6.8, 0), PM(13, P(Box(11, 4.8, 0.12), 0x241b3c, 0, 3.6, -2.5)));
       for (let i = 0; i < 6; i++) st.push(P(Cyl(0.16, 0.24, 0.42, 8), 0x15171c, -4 + i * 1.6, 5.95, 2.6, 0.5, 0, 0));
       put(st, 0, 33, Math.PI); obs(0, 33, 5.5);
       sign("APRÈS-SKI KRVAVEC", "#2b1550", "#ffd45c", 9.6, 2.2, 0, 4.3, 33 + 2.42, Math.PI);
@@ -123,7 +131,7 @@ Object.assign(World3D.prototype, {
         me.position.set(fx, Y(fx, fz) + 0.62, fz); G.add(me); pl.own.push(g, mt);
       } obs(4.5, 14, 1.6);
       for (let k = 0; k < 10; k++) stand(4.5 + Math.cos(k * 0.63) * 2.4, 14 + Math.sin(k * 0.63) * 2.4, 0.6);
-      for (let i = 0; i < 6; i++) put([P(Cyl(0.05, 0.07, 6.5, 6), 0xd7dde5, 0, 3.2, 0), P(Box(0.04, 3, 1.1), cols[i % 5], 0, 4.8, 0.6)], i % 2 ? 14.5 : -14.5, -30 + i * 11);
+      for (let i = 0; i < 6; i++) put([P(Cyl(0.05, 0.07, 6.5, 6), 0xd7dde5, 0, 3.2, 0), PM(13, P(Box(0.04, 3, 1.1), cols[i % 5], 0, 4.8, 0.6))], i % 2 ? 14.5 : -14.5, -30 + i * 11);
     }
     // mrak na odru: gibljivi snopi
     if (level > 2) {
@@ -146,7 +154,7 @@ Object.assign(World3D.prototype, {
       const pad = put([P(Cyl(6.6, 7, 1.7, 36), 0x6f767e, 0, -0.35, 0), P(Cyl(6.3, 6.3, 0.06, 36), 0x39424b, 0, 0.52, 0), P(new THREE.RingGeometry(5.3, 5.7, 40).rotateX(-Math.PI / 2), 0xffffff, 0, 0.57, 0), P(Box(0.7, 0.04, 4.2), 0xffffff, -1.3, 0.57, 0), P(Box(0.7, 0.04, 4.2), 0xffffff, 1.3, 0.57, 0), P(Box(2.2, 0.04, 0.7), 0xffffff, 0, 0.57, 0)], qx, qz); void pad;
       for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; put([P(Sph(0.13, 6, 4), 0x8dffb0, 0, 0.62, 0)], qx + Math.cos(a) * 6.05, qz + Math.sin(a) * 6.05, 0, Y(...plzAt(qx, qz)) - Y(...plzAt(qx + Math.cos(a) * 6.05, qz + Math.sin(a) * 6.05)), glow); }
     }
-    const body = new THREE.Mesh(tagMats(mergeGeos(parts)), this.mats.house); body.castShadow = hot; body.receiveShadow = true;
+    const body = new THREE.Mesh(mergeGeos(parts), this.mats.house); body.castShadow = hot; body.receiveShadow = true;
     body.userData.pick = { type: "plaza", id: "plaza" }; G.add(body); pl.own.push(body.geometry); this.pickables.push(body); pl.body = body;
     if (glow.length) { const g = new THREE.Mesh(mergeGeos(glow), pl.gm = new THREE.MeshBasicMaterial({ color: 0xffd890 })); G.add(g); pl.own.push(g.geometry, pl.gm); }
     if (wire.length) { const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)), mt = new THREE.LineBasicMaterial({ color: 0x20242a }); G.add(new THREE.LineSegments(g, mt)); pl.own.push(g, mt); }

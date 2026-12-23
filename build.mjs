@@ -1,7 +1,7 @@
 import fs from "fs"; import * as esbuild from "esbuild"; import { funny } from "./names.mjs";
 const r=(f)=>fs.readFileSync("src/"+f,"utf8"), put=(s,k,v)=>{ if(!s.includes(k)) throw new Error("manjka "+k); return s.split(k).join(v); };
 const data=put(r("data.js"),"/* @KRVAVEC_MAP@ */",r("map_krvavec.js"));
-const world=put(r("world3d.js"),"/* @WORLD_BUILD@ */",r("world_build.js")+r("forest.js")+r("crowd.js")+r("facade.js")+r("plaza.js")+r("houses.js")+r("stations.js")+r("slope.js")+r("life.js")+r("guns_world.js")+r("weekend.js"));
+const world=put(r("world3d.js"),"/* @WORLD_BUILD@ */",r("world_build.js")+r("forest.js")+r("crowd.js")+r("facade.js")+r("liftgear.js")+r("plaza.js")+r("houses.js")+r("stations.js")+r("slope.js")+r("life.js")+r("guns_world.js")+r("weekend.js"));
 const main=put(put(r("main.js"),"/* @BUILD_UI@ */",r("build_ui.js")+r("rx.js")+r("look.js")+r("goals.js")+r("advice.js")+r("guns_ui.js")+r("patrol_ui.js")+r("live_ui.js")),"/* @RADIO@ */",r("radio.js")).replace("/* @INTRO@ */",()=>r("intro.js")).replace("/* @MAP@ */",()=>r("map_view.js").replace("/* @PAN@ */",()=>r("map_cam.js")));
 let js='import * as THREE from "three";\n'+[data,r("terrain.js"),r("sim.js"),world,put(put(put(r("ski3d.js"),"/* @SKIER@ */",r("skier_model.js")+r("snow_gfx.js")),"/* @STAMINA@ */",r("stamina.js")),"/* @SNOW@ */",r("snow.js")+r("rescue.js")+r("snowcat.js")+r("patrol.js")+r("live.js")),main].join("\n");
 fs.mkdirSync("dist",{recursive:true}); js=funny(js); fs.writeFileSync("src/.all.js",js);
