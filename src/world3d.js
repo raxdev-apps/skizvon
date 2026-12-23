@@ -1094,6 +1094,8 @@ class World3D {
       this.scene.add(s, s.target);
       this.groomerSpots.push(s);
     }
+    // stalno število luči: če bi se terasna luč dodala šele med igro, bi se znova prevedli vsi senčilniki
+    this.plzLamps = []; if (this.q.trees > 2500) for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffc27a, 0, 60, 1.4); this.scene.add(l); this.plzLamps.push(l); }
   }
 
   _setupComposer() {
@@ -4216,7 +4218,6 @@ class World3D {
           else if (pr > 1) this.renderer.setPixelRatio(1);
           else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;      // brez menjave izhoda: sicer bi se sredi vožnje znova prevedli vsi senčilniki
           else if (pr > 0.72) this.renderer.setPixelRatio(pr - 0.14);
-          else if (this.renderer.shadowMap.autoUpdate && this.fps < 30) { this.renderer.shadowMap.autoUpdate = false; if (this.sun) this.sun.castShadow = false; }
           this._resize(); this._slow = -1;
         }
       } else if (this.opts.quality === "auto" && this.renderer) {
