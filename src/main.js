@@ -2401,7 +2401,7 @@ function bindSettings() {
     S.settings.quality = e.target.value;
     saveSettings();
     try { localStorage.removeItem("skiresort1.gfx"); } catch (err) { /* */ }
-    world._noAA = false; await world.setQuality(S.settings.quality, true);
+    world._noAA = false; await world.setQuality(S.settings.quality, true); world.loadMaterials(snowReal);
   });
   on("setTerrainRes", "change", (e) => { S.settings.terrainRes = Number(e.target.value); saveSettings(); toast(t("ui.nextLoad"), "info"); });
   on("setShadows", "change", (e) => { S.settings.shadows = e.target.checked; saveSettings(); world.setOptions({ shadows: S.settings.shadows }); });
@@ -2826,8 +2826,9 @@ function webglAvailable() {
 
 /** Gumb Začni je že na voljo; medtem v ozadju pripravi goro in nato smučanje (senčilniki, teksture), da v igri ni zatikov.
     Če igralec začne prej, se priprava smučanja preskoči. */
+const snowReal = (m) => SkiMode.realSnow(m);
 async function warmUp(tapped) {
-  world.restoreGfx();
+  world.restoreGfx(); world.loadMaterials(snowReal);
   await wait(250);
   const draw = async () => { world.update(0.016, 1); await world.precompile(); if (ski.active) ski.update(0.016); world.frame(0.016, 1); await nextTick(); };
   try { await draw(); } catch (e) { /* brez priprave se senčilniki prevedejo sproti */ }

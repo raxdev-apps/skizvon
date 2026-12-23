@@ -5,14 +5,26 @@
    ===================================================================== */
 Object.assign(World3D.prototype, {
   _buildHouses(list) {
-    const pos = [], nor = [], col = [], win = [], rng = mulberry32(271), G = new THREE.Group(), gy = this.gy, d = this.d;
+    const pos = [], nor = [], col = [], win = [], tag = [], rng = mulberry32(271), G = new THREE.Group(), gy = this.gy, d = this.d;
     this.houseObs = []; const spots = [];
     const c1 = new THREE.Color();
+    let fm = -1, eT = null;                                                       // vsiljena snov, višina napušča za senco pod njim
+    const rich = this.q.trees > 2500, mOf = new Map(), mat = (h) => { let m = mOf.get(h); if (m === undefined) mOf.set(h, (m = matOfHex(h))); return m; };
     const tri = (A, B, C, hex) => {
       const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
-      c1.setHex(hex); for (const p of [A, B, C]) { pos.push(p[0], p[1], p[2]); nor.push(nx, ny, nz); col.push(c1.r, c1.g, c1.b); }
+      c1.setHex(hex); for (const p of [A, B, C]) { pos.push(p[0], p[1], p[2]); nor.push(nx, ny, nz); col.push(c1.r, c1.g, c1.b); tag.push(fm < 0 ? mat(hex) : fm, eT === null ? 9 : Math.max(0, eT - p[1])); }
     };
+    /** Mehka snežna odeja: rob se zaobli, površina rahlo valovi. pt(u, v) = točka na strehi, r0/r1 = zaobljen spodnji/zgornji rob */
+    const pillow = (pt, LU, LV, r0, r1, H = 0.42) => {
+      const E = Math.min(0.5, LU / 4, LV / 3), cut = (L, a, b) => { const o = []; if (a) o.push(...(rich ? [0, 0.05, 0.18, 0.45, 1] : [0, 0.15, 1]).map((k) => k * E)); else o.push(0); const s = a ? E : 0, e = L - (b ? E : 0), n = Math.max(1, Math.round((e - s) / (rich ? 1.5 : 4))); for (let i = 1; i <= n; i++) o.push(s + ((e - s) * i) / n); if (b) o.push(...(rich ? [0.45, 0.18, 0.05, 0] : [0.15, 0]).map((k) => L - k * E)); return o; };
+      const U = cut(LU, 1, 1), V = cut(LV, r0, r1), nu = U.length, e = (d) => { const k = clamp(d / E, 0, 1); return Math.sqrt(1 - (1 - k) * (1 - k)); }, Q = [], N = [];
+      for (const v of V) for (const u of U) { const p = pt(u, v), k = e(Math.min(u, LU - u)) * (r0 ? e(v) : 1) * (r1 ? e(LV - v) : 1); p[1] += k * (H + (Math.sin(p[0] * 0.9 + p[2] * 0.4) + Math.sin(p[2] * 1.1 - p[0] * 0.5 + 2)) * 0.045); Q.push(p); }
+      const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nv = V.length; let flip = 1;
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = sub(Q[j * nu + Math.min(nu - 1, i + 1)], Q[j * nu + Math.max(0, i - 1)]), b = sub(Q[Math.min(nv - 1, j + 1) * nu + i], Q[Math.max(0, j - 1) * nu + i]); let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; const l = Math.hypot(...n) || 1; if (i === (nu >> 1) && j === (nv >> 1)) flip = n[1] < 0 ? -1 : 1; N.push(n.map((x) => x / l)); }
+      c1.setHex(0xf3f6fb); for (let j = 0; j < nv - 1; j++) for (let i = 0; i < nu - 1; i++) { const a = j * nu + i, b = a + 1, c = a + nu, d = c + 1; for (const k of flip > 0 ? [a, b, d, a, d, c] : [a, d, b, a, c, d]) { pos.push(...Q[k]); nor.push(...N[k].map((x) => x * flip)); col.push(c1.r, c1.g, c1.b); tag.push(4, 9); } }
+    };
+
     const quad = (A, B, C, D, hex) => { tri(A, B, C, hex); tri(A, C, D, hex); };
     const DORM = [[[-13, 1, 0.12, 4], [0.3, 1, 0.12, 2.6], [5, 1, 0.12, 2.6], [-7.3, 1, 0.42, 2.6], [0.3, 1, 0.42, 2.6], [4.4, 1, 0.42, 2.6], [-0.8, 1, 0.7, 2.3], [7, 1, 0.7, 2.3], [-9, -1, 0.34, 2.6], [-4, -1, 0.34, 2.6], [-9, -1, 0.66, 2.3], [-4, -1, 0.66, 2.3]], [[-2.4, 1, 0.42, 3], [2.4, 1, 0.42, 3], [-7, -1, 0.3, 2.3], [-2.5, -1, 0.3, 2.3], [-2.5, -1, 0.62, 2.3]]];
     const PL = [0xeee7d9, 0xf3efe6, 0xe6dcc8], WD = [0x6d4a2f, 0x7c5636, 0x5c4030, 0x8a6240, 0x4f3a2c], SH = [0x2f5d46, 0x7d2b24, 0x3c4f66], SNOW = 0xf3f6fb;
@@ -36,22 +48,23 @@ Object.assign(World3D.prototype, {
         const gmax = Math.max(gy(...[at(-W, 0, -L), at(W, 0, L)].map((p) => p)[0].filter((_, i) => i !== 1)), gy(at(W, 0, L)[0], at(W, 0, L)[2]));
         const eL = roofAt(q, -L), eR = roofAt(q, L), stone = q.g + (big ? 1 : 0.7), low = gs ? Math.min(eL, eR) - 1.1 : hk ? Math.min(eL, eR) + 0.2 : big ? Math.min(q.g + 4.2 + (eL - q.g > 9 ? 2.9 : 0), Math.min(eL, eR)) : stone, up = chapel ? 0xd3ccbd : wood, mid = plaster; void gmax;
         // stene v pasovih: kamen, omet, les
-        const wall = (A0, A1, top0, top1) => { const band = [[y0, stone, 0x8d8a84], [stone, low, mid], [low, 1e9, up]]; for (const [a, z, hex] of band) { const t0 = Math.min(z, top0), t1 = Math.min(z, top1); if (Math.max(t0, t1) <= a) continue; quad([A0[0], a, A0[2]], [A1[0], a, A1[2]], [A1[0], Math.max(a, t1), A1[2]], [A0[0], Math.max(a, t0), A0[2]], hex); } };
+        const wall = (A0, A1, top0, top1) => { const band = [[y0, stone, 0x8d8a84], [stone, low, mid], [low, 1e9, up]]; for (const [a, z, hex] of band) { const t0 = Math.min(z, top0), t1 = Math.min(z, top1); if (Math.max(t0, t1) <= a) continue; if (hex === up && (hk || big)) fm = 7; if (hex === up && chapel) fm = 3; eT = Math.max(top0, top1) + (top0 === top1 ? 0.15 : 0.5); quad([A0[0], a, A0[2]], [A1[0], a, A1[2]], [A1[0], Math.max(a, t1), A1[2]], [A0[0], Math.max(a, t0), A0[2]], hex); fm = -1; eT = null; } };
         wall(at(-W, 0, L), at(W, 0, L), eR, eR); wall(at(W, 0, -L), at(-W, 0, -L), eL, eL);
         for (const sg of [1, -1]) {                                           // čelni steni (zatrep)
           const n = q.t === 1 ? 2 : 1; for (let i = 0; i < n; i++) { const a = -L + (2 * L * i) / n, z = -L + (2 * L * (i + 1)) / n; if (sg > 0) wall(at(W, 0, z), at(W, 0, a), roofAt(q, z), roofAt(q, a)); else wall(at(-W, 0, a), at(-W, 0, z), roofAt(q, a), roofAt(q, z)); }
         }
         // streha: ostrešje, kritina in snežna odeja
         const o = mast ? 0.1 : big ? 0.85 : 0.6, rf = gs ? 0x1d4f86 : mast ? 0x8b9097 : 0x4a3a31;
-        if (q.t === 0) { box(0, q.e + 0.12, 0, q.w + o, 0.3, q.l + o, rf); box(0, q.e + 0.42, 0, q.w + o - 0.35, 0.34, q.l + o - 0.35, SNOW); }
+        if (q.t === 0) { box(0, q.e + 0.12, 0, q.w + o, 0.3, q.l + o, rf); { const a = q.w + o - 0.25, b = q.l + o - 0.25; pillow((u, v) => at(u - a / 2, q.e + 0.27, v - b / 2), a, b, 1, 1); } }
         else for (const [a, z] of q.t === 1 ? [[-L, 0], [0, L]] : [[-L, L]]) {
           const k = (roofAt(q, z === 0 ? 0 : z) - roofAt(q, a)) / (z - a), A = a < 0 && a === -L ? a - o : a, Z = z === L ? z + o : z, Y = (v) => roofAt(q, a) + (v - a) * k, U = W + o;
           const slab = (h0, h1, inn, hex) => { const u = U - inn, p = A === a ? A : A + inn, r = Z === z ? Z : Z - inn; quad(at(-u, Y(r) + h1, r), at(u, Y(r) + h1, r), at(u, Y(p) + h1, p), at(-u, Y(p) + h1, p), hex); quad(at(-u, Y(p) + h0, p), at(u, Y(p) + h0, p), at(u, Y(r) + h0, r), at(-u, Y(r) + h0, r), hex); for (const [v, f] of [[p, -1], [r, 1]]) f > 0 ? quad(at(-u, Y(v) + h0, v), at(u, Y(v) + h0, v), at(u, Y(v) + h1, v), at(-u, Y(v) + h1, v), hex) : quad(at(u, Y(v) + h0, v), at(-u, Y(v) + h0, v), at(-u, Y(v) + h1, v), at(u, Y(v) + h1, v), hex); quad(at(u, Y(r) + h0, r), at(u, Y(p) + h0, p), at(u, Y(p) + h1, p), at(u, Y(r) + h1, r), hex); quad(at(-u, Y(p) + h0, p), at(-u, Y(r) + h0, r), at(-u, Y(r) + h1, r), at(-u, Y(p) + h1, p), hex); };
-          slab(-0.1, 0.18, 0, rf); slab(0.18, 0.5, 0.16, SNOW);
+          slab(-0.1, 0.18, 0, rf); { const wU = 2 * U - 0.16, r0 = a !== 0, r1 = z !== 0, v0 = A + (r0 ? 0.08 : 0), v1 = Z - (r1 ? 0.08 : 0); pillow((u, v) => at(u - wU / 2, Y(v0 + v) + 0.18, v0 + v), wU, v1 - v0, r0, r1); }
+          if (rich && (near || big || hk)) { const low = k > 0 ? A : Z, sg = k > 0 ? 1 : -1; for (let u = -U + 0.3; u < U - 0.3; u += 0.22 + rng() * 0.5) { const L2 = 0.12 + Math.pow(rng(), 2.4) * 0.75, w2 = 0.018 + L2 * 0.03, y2 = Y(low) - 0.02, v2 = low + sg * 0.03; fm = 0; const T2 = at(u, y2 - L2, v2), c3 = [at(u - w2, y2, v2 - w2), at(u + w2, y2, v2 - w2), at(u, y2, v2 + w2)]; tri(c3[1], c3[0], T2, 0xc9def2); tri(c3[2], c3[1], T2, 0xc9def2); tri(c3[0], c3[2], T2, 0xc9def2); fm = -1; } }
         }
         if (hk && DORM[parts.indexOf(q)]) for (const [u, sd, fr, w] of DORM[parts.indexOf(q)]) {   // frčade
           const k = q.r / L, vf = sd * L * (1 - fr), y = roofAt(q, vf) + 0.45, D = 2.1 / k, vc = vf - (sd * D) / 2;
-          box(u, y + 0.7, vc, w, 1.5, D, 0x5e2a1e); box(u, y + 1.56, vc + sd * 0.35, w + 0.7, 0.16, D + 0.7, 0x4a3a31); box(u, y + 1.86, vc + sd * 0.25, w + 0.6, 0.46, D + 0.6, SNOW); box(u, y + 2.12, vc, w * 0.7, 0.18, D * 0.7, SNOW);
+          box(u, y + 0.7, vc, w, 1.5, D, 0x5e2a1e); box(u, y + 1.56, vc + sd * 0.35, w + 0.7, 0.16, D + 0.7, 0x4a3a31); { const a = w + 0.62, b = D + 0.62; pillow((p, r) => at(u - a / 2 + p, y + 1.64, vc + sd * 0.35 - b / 2 + r), a, b, 1, 1, 0.5); }
           const n = Math.round(w / 1.15); for (let i = 0; i < n; i++) { const a = u - w / 2 + (w * (i + 0.5)) / n, z = vf + sd * 0.03, h = [at(a - 0.42 * sd, y + 0.35, z), at(a + 0.42 * sd, y + 0.35, z), at(a + 0.42 * sd, y + 1.25, z), at(a - 0.42 * sd, y + 1.25, z)]; win.push(...h); }
         }
         if (hk && parts.indexOf(q) === 0) {
@@ -85,7 +98,7 @@ Object.assign(World3D.prototype, {
                 const y = q.g + 1.75 + f * F; if (chapel && f) break; if (y + 0.95 > top || y - 0.8 < gr) continue;
                 if (inside(pt[0], pt[2], q, y)) continue;
                 const w = big ? 1.35 : chapel ? 0.7 : 1, h = big ? 1.4 : chapel ? 1.5 : 1.05, wb = (o2, ww, hh, hex, arr, du = 0) => { const a = P3(u + du - ww / 2, y - hh / 2, o2), e = P3(u + du + ww / 2, y - hh / 2, o2), k = P3(u + du + ww / 2, y + hh / 2, o2), m = P3(u + du - ww / 2, y + hh / 2, o2); if (arr) arr.push(a, e, k, m); else quad(a, e, k, m, hex); };
-                wb(0.05, w + 0.26, h + 0.26, trim); wb(0.08, w, h, 0, win); wb(0.1, 0.07, h, trim);
+                wb(0.05, w + 0.26, h + 0.26, trim); wb(0.08, w, h, 0, win); wb(0.1, 0.07, h, trim); if (big) wb(0.1, w, 0.06, trim); if (rich && !chapel) { const y1 = y - h / 2 - 0.12, W2 = w / 2 + 0.2, D2 = 0.24, s0 = P3(u - W2, y1, 0), s1 = P3(u + W2, y1, 0), s2 = P3(u + W2, y1, D2), s3 = P3(u - W2, y1, D2), H1 = (p, d2) => [p[0], p[1] + d2, p[2]]; quad(s3, s2, H1(s2, 0.07), H1(s3, 0.07), trim); quad(s0, s1, s2, s3, trim); quad(H1(s3, 0.07), H1(s2, 0.07), H1(s2, 0.15), H1(s3, 0.15), SNOW); quad(H1(s3, 0.15), H1(s2, 0.15), H1(s1, 0.17), H1(s0, 0.17), SNOW); quad(s2, s1, H1(s1, 0.17), H1(s2, 0.13), SNOW); quad(s0, s3, H1(s3, 0.13), H1(s0, 0.17), SNOW); }
                 if (!big && !chapel) for (const s of [-1, 1]) wb(0.07, 0.42, h + 0.1, shut, null, s * (w / 2 + 0.36));
                 face.push([u, y, f]);
               }
@@ -125,8 +138,8 @@ Object.assign(World3D.prototype, {
       this.houseObs.push({ x: X, z: Z, r: 1.6 });
     }
     const geo = (P0, N0, C0) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N0, 3)); if (C0) g.setAttribute("color", new THREE.Float32BufferAttribute(C0, 3)); g.computeBoundingSphere(); return g; };
-    const body = new THREE.Mesh(geo(pos, nor, col), this.mats.vc); body.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled); body.receiveShadow = true; G.add(body);
-    { const P0 = [], N0 = []; for (let i = 0; i < win.length; i += 4) { const [A, B, C, D] = win.slice(i, i + 4), ux = B[0] - A[0], uz = B[2] - A[2], l = Math.hypot(ux, uz) || 1; for (const p of [A, B, C, A, C, D]) { P0.push(...p); N0.push(-uz / l, 0, ux / l); } } G.add(new THREE.Mesh(geo(P0, N0), this.mats.window)); }
+    const bg = geo(pos, nor, col); bg.setAttribute("aM", new THREE.Float32BufferAttribute(tag, 2)); const body = new THREE.Mesh(bg, this.mats.house); body.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled); body.receiveShadow = true; G.add(body);
+    { const P0 = [], N0 = [], W0 = [], rw = mulberry32(77); for (let i = 0; i < win.length; i += 4) { const sd = rw(); W0.push(0, 0, sd, 1, 0, sd, 1, 1, sd, 0, 0, sd, 1, 1, sd, 0, 1, sd); const [A, B, C, D] = win.slice(i, i + 4), ux = B[0] - A[0], uz = B[2] - A[2], l = Math.hypot(ux, uz) || 1; for (const p of [A, B, C, A, C, D]) { P0.push(...p); N0.push(-uz / l, 0, ux / l); } } const pg = geo(P0, N0); pg.setAttribute("aW", new THREE.Float32BufferAttribute(W0, 3)); G.add(new THREE.Mesh(pg, this.mats.pane)); }
     G.name = "houses"; this.root.add(G); void d;
     return spots;
   },

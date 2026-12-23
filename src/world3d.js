@@ -687,8 +687,8 @@ function createMaterials() {
   const ghostBad = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
   const road = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.9 });
   calm(lamp, "0.22"); calm(lampRed, "0.35");
-  const tree = treeMaterial(vc);
-  return { vc, tree, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
+  const tree = treeMaterial(vc), house = houseMaterial(vc), pane = paneMaterial(), guest = guestMaterial(vc);
+  return { vc, tree, house, pane, guest, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
 }
 
 /* =====================================================================
@@ -1121,6 +1121,9 @@ class World3D {
     }
   }
 
+  /** Pravi materiali se naložijo v ozadju; dotlej so gladke barve */
+  loadMaterials(done) { if (this.renderer) loadMats(this.q.trees, () => { this.realSnow = MATS.snow; if (done) done(MATS.snow); }); }
+
   /** Naprava si zapomni, kaj zmore gladko: naslednja tekma tako začne brez zatikanja. Po treh dneh poskusi znova v polni ločljivosti. */
   _saveGfx() {
     try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, bl: !this.bloomPass || this.bloomPass.enabled, t: Date.now() })); } catch (e) { /* brez shrambe */ }
@@ -1297,12 +1300,12 @@ class World3D {
     };
     const U = this.terrainUniforms;
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, U, { uCut: SKI_FX.rect });
+      Object.assign(shader.uniforms, U, { uCut: SKI_FX.rect }); matU(shader);
       shader.vertexShader = "varying vec3 vGlitterPos; varying vec3 vGn;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vGn = normal;").replace(
         "#include <worldpos_vertex>",
         "#include <worldpos_vertex>\n  vGlitterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;"
       );
-      shader.fragmentShader = `
+      shader.fragmentShader = MAT_GLSL + `
         uniform vec3 uSunDirView; uniform vec3 uSunCol; uniform float uGlitter; uniform vec4 uCut;
         varying vec3 vGlitterPos; varying vec3 vGn;
         float glitterHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -1317,6 +1320,7 @@ class World3D {
           float bed = gn(vec2(y / 3.1 + a1 * 2.4, (q.x + q.y) / 60.0)), crack = gn(vec2((q.x - q.y) / 2.6, y / 9.0));
           float ledge = smoothstep(0.52, 0.66, bed * 0.55 + a2 * 0.3 + a3 * 0.2 + (0.34 - st) * 1.1);
           vec3 rockC = mix(vec3(0.17, 0.175, 0.18), vec3(0.42, 0.41, 0.385), bed * 0.5 + a2 * 0.35 + a3 * 0.2) * (0.72 + 0.4 * crack);
+          if (m > 0.01) { vec3 an = abs(normalize(vGn)); vec2 rq = vec2(an.x > an.z ? q.y : q.x, -y); vec3 r1 = texture(uMc, vec3(rq / 11.0, 8.0)).rgb, r2 = texture(uMc, vec3(rq / 2.9 + 0.3, 8.0)).rgb; float rk = pow(dot(r1, vec3(0.333)), 2.2) * 2.5, rs = pow(dot(r2, vec3(0.333)), 2.2) * 2.5; rockC *= mix(1.0, rk, 0.85) * mix(1.0, rs, 1.0 - smoothstep(60.0, 420.0, dist)); }
           vec3 snowC = vec3(0.8, 0.86, 0.95);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockC, snowC, ledge), clamp(m * 1.15, 0.0, 1.0));
           diffuseColor.rgb *= 1.0 + (a2 * 0.6 + a3 * 0.4 - 0.5) * 0.05 * (1.0 - smoothstep(60.0, 500.0, dist));
@@ -1335,7 +1339,7 @@ class World3D {
         #include <dithering_fragment>`
       );
     };
-    mat.customProgramCacheKey = () => "terrain-glitter-v3";
+    mat.customProgramCacheKey = () => "terrain-glitter-v4";
 
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = "terrain"; mesh.visible = false;      // riše se po ploščicah: kar je za kamero, ne stane nič
@@ -3714,7 +3718,7 @@ class World3D {
     }
 
     // nočne luči
-    this.mats.window.emissiveIntensity = smoothstep(0.15, 0.7, N) * 1.9;
+    this.mats.pane.emissiveIntensity = this.mats.window.emissiveIntensity = smoothstep(0.15, 0.7, N) * 1.9;
     if (this.glow) { this.glow.visible = N > 0.2; this.glow.material.uniforms.uK.value = smoothstep(0.2, 0.75, N); this.glow.material.uniforms.uH.value = this.renderer ? this.renderer.domElement.height : 800; }
     const lampsOn = smoothstep(0.35, 0.75, N);
     this.mats.lamp.emissiveIntensity = lampsOn * 6;

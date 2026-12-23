@@ -86,7 +86,7 @@ Object.assign(World3D.prototype, {
     if (level > 1) {
       hut(-9.8, -1, Math.PI / 2, 0x9c3b2e, "BURGERJI & KLOBASE", "#9c2f22", "#fff4dc");
       hut(-9.8, 6.4, Math.PI / 2, 0x2f5d50, "KUHANO VINO · ČAJ", "#234a3f", "#ffe9b8");
-      for (const [x, z] of [[-3, 0], [1.2, 3], [-3, 6], [1.2, 9], [-3, 12]]) { put(picnic(), x, z, rng() * 0.3 - 0.15); if (level > 2 || x < 0) put(parasol(0xf3e8c8), x + 1.5, z + 1.2); for (let k = 0; k < 6; k++) stand(x - 0.8 + (k % 3) * 0.8, z + (k < 3 ? 0.82 : -0.82), -1); }
+      for (const [x, z] of [[-3, 0], [1.2, 3], [-3, 6], [1.2, 9], [-3, 12]]) { put(picnic(), x, z, rng() * 0.3 - 0.15); if (level > 2 || x < 0) put(parasol(0xf3e8c8), x + 1.5, z + 1.2); for (let k = 0; k < 6; k++) stand(x - 0.8 + (k % 3) * 0.8, z + (k < 3 ? 0.8 : -0.8), k < 3 ? -2 : -1); }
     }
     // stopnja 3: DJ oder, plesišče, lučke
     if (level > 2) {
@@ -115,7 +115,13 @@ Object.assign(World3D.prototype, {
       obs(-19.5, 20, 4.4);
       const tx = signTex("IGLU BAR", "#1c5f9c", "#ffffff"), mt = new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.15 }), sm = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), mt); sm.position.set(x + 5.0, Y(x, z) + 2.5, z + 1.7); sm.rotation.y = PLZ.rot + Math.PI / 2; G.add(sm); pl.own.push(tx, mt, sm.geometry); pl.lights.push(mt);
       put([P(Cyl(1.3, 1.5, 0.6, 14), 0x6d6a66, 0, 0.3, 0), P(Cyl(1.1, 1.1, 0.1, 14), 0x1b1512, 0, 0.6, 0), P(Box(1.4, 0.2, 0.2), WOOD, 0, 0.75, 0, 0, 0.6, 0.1), P(Box(1.4, 0.2, 0.2), WOOD, 0, 0.8, 0, 0, -0.7, -0.1)], 4.5, 14);
-      put([P(Cone(0.6, 1.2, 7), 0xffa53a, 0, 1.25, 0), P(Cone(0.3, 0.8, 7), 0xffe08a, 0.15, 1.2, 0.2)], 4.5, 14, 0, 0, glow); obs(4.5, 14, 1.6);
+      {   // ogenj: plameni na prekrižanih ploskvah
+        const [fx, fz] = plzAt(4.5, 14), fg = [0].map((a) => new THREE.PlaneGeometry(1.9, 1.9).translate(0, 0.95, 0).rotateY(a)), P0 = [], U0 = []; for (const g of fg) { const n = g.toNonIndexed(); P0.push(...n.attributes.position.array); U0.push(...n.attributes.uv.array); g.dispose(); n.dispose(); }
+        const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(P0, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(U0, 2)), mt = pl.fire = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
+          vertexShader: "varying vec2 v; varying float s; void main(){ v = uv; s = 0.0; vec4 p = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0); p.x += position.x; p.z += 0.35; gl_Position = projectionMatrix * p; }",
+          fragmentShader: "varying vec2 v; varying float s; uniform float t; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); } void main(){ vec2 p = v; p.x += (n(vec2(p.x * 3.0, p.y * 2.6 - t * 2.4)) - 0.5) * 0.5 * p.y; float x = abs(p.x - 0.5) * 2.0, m = n(vec2(p.x * 5.0, p.y * 3.2 - t * 3.0)) * 0.6 + n(vec2(p.x * 11.0, p.y * 7.0 - t * 5.0)) * 0.4, f = (1.0 - p.y) * 1.25 - x * 1.35 - (1.0 - m) * 0.62 * (0.35 + p.y); f = clamp(f * 2.2, 0.0, 1.0) * smoothstep(0.0, 0.06, p.y); vec3 c = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.72, 0.22), smoothstep(0.25, 0.95, f)); gl_FragColor = vec4(c * 1.5, f * 0.8); }" }), me = new THREE.Mesh(g, mt);
+        me.position.set(fx, Y(fx, fz) + 0.62, fz); G.add(me); pl.own.push(g, mt);
+      } obs(4.5, 14, 1.6);
       for (let k = 0; k < 10; k++) stand(4.5 + Math.cos(k * 0.63) * 2.4, 14 + Math.sin(k * 0.63) * 2.4, 0.6);
       for (let i = 0; i < 6; i++) put([P(Cyl(0.05, 0.07, 6.5, 6), 0xd7dde5, 0, 3.2, 0), P(Box(0.04, 3, 1.1), cols[i % 5], 0, 4.8, 0.6)], i % 2 ? 14.5 : -14.5, -30 + i * 11);
     }
@@ -140,7 +146,7 @@ Object.assign(World3D.prototype, {
       const pad = put([P(Cyl(6.6, 7, 1.7, 36), 0x6f767e, 0, -0.35, 0), P(Cyl(6.3, 6.3, 0.06, 36), 0x39424b, 0, 0.52, 0), P(new THREE.RingGeometry(5.3, 5.7, 40).rotateX(-Math.PI / 2), 0xffffff, 0, 0.57, 0), P(Box(0.7, 0.04, 4.2), 0xffffff, -1.3, 0.57, 0), P(Box(0.7, 0.04, 4.2), 0xffffff, 1.3, 0.57, 0), P(Box(2.2, 0.04, 0.7), 0xffffff, 0, 0.57, 0)], qx, qz); void pad;
       for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; put([P(Sph(0.13, 6, 4), 0x8dffb0, 0, 0.62, 0)], qx + Math.cos(a) * 6.05, qz + Math.sin(a) * 6.05, 0, Y(...plzAt(qx, qz)) - Y(...plzAt(qx + Math.cos(a) * 6.05, qz + Math.sin(a) * 6.05)), glow); }
     }
-    const body = new THREE.Mesh(mergeGeos(parts), this.mats.vc); body.castShadow = hot; body.receiveShadow = true;
+    const body = new THREE.Mesh(tagMats(mergeGeos(parts)), this.mats.house); body.castShadow = hot; body.receiveShadow = true;
     body.userData.pick = { type: "plaza", id: "plaza" }; G.add(body); pl.own.push(body.geometry); this.pickables.push(body); pl.body = body;
     if (glow.length) { const g = new THREE.Mesh(mergeGeos(glow), pl.gm = new THREE.MeshBasicMaterial({ color: 0xffd890 })); G.add(g); pl.own.push(g.geometry, pl.gm); }
     if (wire.length) { const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)), mt = new THREE.LineBasicMaterial({ color: 0x20242a }); G.add(new THREE.LineSegments(g, mt)); pl.own.push(g, mt); }
@@ -148,22 +154,23 @@ Object.assign(World3D.prototype, {
     for (const l of this.plzLamps || []) l.intensity = 0;
     if (level > 1 && this.plzLamps) (level > 2 ? [-14, 16] : [-8]).forEach((lz, i) => { const [x, z] = plzAt(0, lz), l = this.plzLamps[i]; if (!l) return; l.position.set(x, Y(x, z) + 7, z); (pl.lamps = pl.lamps || []).push(l); });
     // gostje
-    const cap = Math.min(pl.spots.length, { 2500: 60, 7000: 110, 14000: 190, 24000: 260 }[this.q.trees] || 110), gg = guestGeo(), hg = headGeo(), vc = this.mats.vc;
+    const cap = Math.min(pl.spots.length, { 2500: 60, 7000: 110, 14000: 190, 24000: 260 }[this.q.trees] || 110), lo = this.q.trees > 2500 ? 1 : 0.7, mt = this.mats.guest;
     for (let i = pl.spots.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [pl.spots[i], pl.spots[j]] = [pl.spots[j], pl.spots[i]]; }
-    pl.men = new THREE.InstancedMesh(gg, vc, cap); pl.heads = new THREE.InstancedMesh(hg, vc, cap); pl.own.push(gg, hg);
+    // štiri drže: s kozarcem, klepet, ples, sedi; glave posebej za stoječe in sedeče
+    pl.sets = [0, 1, 2, 3].map((p) => { const b = new THREE.InstancedMesh(guestGeo(p, lo), mt, cap), h = new THREE.InstancedMesh(headGeo(p === 3, lo), mt, cap); pl.own.push(b.geometry, h.geometry); for (let i = 0; i < cap; i++) { b.setColorAt(i, _c.set(G_JACK[Math.floor(rng() * G_JACK.length)])); h.setColorAt(i, _c.set(0xffffff)); } return { b, h, n: 0 }; });
     pl.who = pl.spots.slice(0, cap).map(([lx, lz, r], i) => {
-      const [x, z] = plzAt(lx, lz); pl.men.setColorAt(i, _c.set(JACKETS[Math.floor(rng() * JACKETS.length)])); pl.heads.setColorAt(i, _c.set([0xffffff, 0xffd9b8, 0xd8a47c, 0xffe6d0][i % 4]));
-      const face = r === 2 ? 0 : r === -1 ? (lx > 5 ? Math.PI / 2 : (i % 2 ? 0 : Math.PI)) : rng() * 6.283;
-      return { x, z, y: Y(x, z), a: PLZ.rot + face, dance: r === 2 ? 1 : r < 0 ? 0 : 0.35, sit: r < 0, ph: rng() * 6.283, h: 0.94 + rng() * 0.14 };
+      const [x, z] = plzAt(lx, lz);
+      const face = r === 2 ? 0 : r < 0 ? (lx > 5 ? Math.PI / 2 : r < -1 ? Math.PI : 0) : rng() * 6.283;
+      return { x, z, y: Y(x, z), a: PLZ.rot + face, dance: r === 2 ? 1 : r < 0 ? 0 : 0.35, sit: r < 0, pose: r < 0 ? 3 : r === 2 ? (i % 5 < 3 ? 2 : i % 2) : i % 7 === 0 ? 2 : i % 2, ph: rng() * 6.283, h: 0.94 + rng() * 0.14 };
     });
-    for (const m of [pl.men, pl.heads]) { m.frustumCulled = false; m.castShadow = hot; m.count = 0; G.add(m); }
+    for (const m of pl.sets.flatMap((q) => [q.b, q.h])) { m.frustumCulled = false; m.castShadow = hot; m.count = 0; G.add(m); }
     this.root.add(G);
   },
 
   _killPlaza() {
     const p = this.plaza; if (!p) return;
     this.root.remove(p.group); this.pickables = this.pickables.filter((o) => o !== p.body);
-    for (const o of p.own) o.dispose(); p.men.dispose(); p.heads.dispose(); this.plaza = null;
+    for (const o of p.own) o.dispose(); for (const q of p.sets) { q.b.dispose(); q.h.dispose(); } this.plaza = null;
   },
 
   /** Zabava čez dan: kosilo, nato vrhunec 14.30–17.30 */
@@ -186,19 +193,19 @@ Object.assign(World3D.prototype, {
     const K = this.partyK(), cam = this.camera.position, dist = Math.hypot(cam.x - PLZ.x, cam.y - p.y, cam.z - PLZ.z), T = this.time, N = this.night || 0;
     const want = Math.round(p.who.length * clamp(K, 0, 1) * clamp((this.sunK ? 0.8 : this.skiFocus ? 0.55 : 0.12) + this.guests / 260, 0, 1));
     p.n = p.n === undefined ? want : p.n + clamp(want - p.n, -dt * 14, dt * 14);
-    const n = Math.max(0, Math.round(p.n)); p.men.count = p.heads.count = n;
-    p.men.visible = p.heads.visible = dist < 3200;
+    const n = Math.max(0, Math.round(p.n)); for (const q of p.sets) q.b.visible = q.h.visible = q.n > 0 && dist < 3200;
     p._t = (p._t || 0) + dt;
     if (n && (p._n !== n || (dist < 520 && p._t > (dist < 160 ? 0 : 0.05)))) {
-      p._t = 0; p._n = n; const beat = T * Math.PI * 2 * (128 / 60);
+      p._t = 0; p._n = n; for (const q of p.sets) q.n = 0; const beat = T * Math.PI * 2 * (128 / 60);
       for (let i = 0; i < n; i++) {
         const w = p.who[i], b = w.dance * Math.min(1, K * 1.4), jump = b > 0.6 ? Math.abs(Math.sin(beat / 2 + (i % 3 ? 0 : 0.5))) * 0.22 * b : 0;
-        _q.setFromEuler(_e.set(w.sit ? -0.18 : Math.sin(beat / 2 + w.ph) * 0.05 * b, w.a + Math.sin(T * 0.5 + w.ph) * (w.sit ? 0.1 : 0.45), Math.sin(beat / 2 + w.ph) * 0.13 * b, "YXZ"));
-        _m4.compose(_v1.set(w.x, w.y + jump - (w.sit ? 0.38 : 0), w.z), _q, _sc.setScalar(this.skiFocus && Math.hypot(w.x - cam.x, w.z - cam.z) < 3.5 ? 0.0001 : w.h));   // nihče ne stoji pred kamero
-        p.men.setMatrixAt(i, _m4); p.heads.setMatrixAt(i, _m4);
+        _q.setFromEuler(_e.set(w.sit ? -0.04 : Math.sin(beat / 2 + w.ph) * 0.05 * b, w.a + Math.sin(T * 0.5 + w.ph) * (w.sit ? 0.1 : 0.45), Math.sin(beat / 2 + w.ph) * 0.13 * b, "YXZ"));
+        _m4.compose(_v1.set(w.x, w.y + jump, w.z), _q, _sc.setScalar(this.skiFocus && Math.hypot(w.x - cam.x, w.z - cam.z) < 3.5 ? 0.0001 : w.h));   // nihče ne stoji pred kamero
+        const q = p.sets[w.pose]; q.b.setMatrixAt(q.n, _m4); q.h.setMatrixAt(q.n++, _m4);
       }
-      p.men.instanceMatrix.needsUpdate = p.heads.instanceMatrix.needsUpdate = true;
+      for (const q of p.sets) { q.b.count = q.h.count = q.n; q.b.instanceMatrix.needsUpdate = q.h.instanceMatrix.needsUpdate = true; }
     }
+    if (p.fire) p.fire.uniforms.t.value = T % 600;
     if (p.lamps) for (const l of p.lamps) l.intensity = N * 16;
     for (const m of p.lights) m.emissiveIntensity = 0.1 + N * 0.75;
     if (p.gm) p.gm.color.setRGB(1, 0.84, 0.55).multiplyScalar(0.8 + N * 0.5);
@@ -210,9 +217,3 @@ Object.assign(World3D.prototype, {
     if (!c.sites.length && c.info.active) { const [x, z] = plzAt(...{ 2: [-10, 3], 3: [0, 33], 4: [-18, 20] }[c.info.to] || [0, 0]); c.sites.push(this._site(x, z, { crane: c.info.to > 2, r: 9, yaw: PLZ.rot })); }
   }
 });
-
-function guestGeo() {
-  return mergeGeos([P(Cyl(0.105, 0.08, 0.72, 7), 0x2c3038, -0.105, 0.5, 0, 0, 0, -0.05), P(Cyl(0.105, 0.08, 0.72, 7), 0x2c3038, 0.105, 0.5, 0, 0, 0, 0.05), P(Cyl(0.09, 0.1, 0.24, 8), 0x3b4048, -0.125, 0.13, 0), P(Cyl(0.09, 0.1, 0.24, 8), 0x3b4048, 0.125, 0.13, 0), P(Box(0.14, 0.1, 0.3), 0x3b4048, -0.125, 0.05, 0.07), P(Box(0.14, 0.1, 0.3), 0x3b4048, 0.125, 0.05, 0.07),
-    P(Cyl(0.205, 0.215, 0.56, 10), 0xffffff, 0, 1.08, 0, 0, 0, 0, 1.08, 1, 0.8), P(Cyl(0.08, 0.205, 0.14, 10), 0xffffff, 0, 1.43, 0, 0, 0, 0, 1.08, 1, 0.8), P(Cyl(0.215, 0.215, 0.05, 10), 0x2c3038, 0, 0.83, 0, 0, 0, 0, 1.08, 1, 0.8), P(Cyl(0.065, 0.055, 0.5, 7), 0xffffff, -0.27, 1.12, 0.02, 0.1, 0, -0.18), P(Sph(0.055, 6, 5), 0x1c1f24, -0.315, 0.85, 0.05), P(Cyl(0.068, 0.058, 0.32, 7), 0xffffff, 0.26, 1.22, 0.03, 0.25, 0, 0.22), P(Cyl(0.056, 0.05, 0.3, 7), 0xffffff, 0.3, 1.11, 0.2, 1.45, 0, 0), P(Sph(0.055, 6, 5), 0x1c1f24, 0.295, 1.14, 0.36), P(Cyl(0.055, 0.045, 0.15, 7), 0xf2c14a, 0.29, 1.24, 0.38)]);
-}
-function headGeo() { return mergeGeos([P(Sph(0.135, 9, 7), 0xe2b795, 0, 1.6, 0), P(Sph(0.148, 9, 6), 0x9b2226, 0, 1.655, -0.015, 0, 0, 0, 1, 0.78, 1), P(Cyl(0.148, 0.146, 0.05, 10), 0xf1ece2, 0, 1.635, -0.012), P(Sph(0.045, 6, 5), 0xffffff, 0, 1.79, 0), P(Box(0.2, 0.055, 0.04), 0x15171c, 0, 1.6, 0.125)]); }

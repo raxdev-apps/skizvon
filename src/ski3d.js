@@ -983,6 +983,7 @@ class SkiInput {
    5. GLAVNI RAZRED
    ===================================================================== */
 class SkiMode {
+  static realSnow(m) { snowGrainReal(m); }
   constructor(world, sim, opts = {}) {
     this.world = world;
     this.sim = sim || null;

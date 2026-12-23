@@ -9,6 +9,14 @@ function snowGrain() {
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const h = (a, b) => H[((b + S) % S) * S + (a + S) % S], k = (j * S + i) * 4; D[k] = clamp(128 + (h(i - 1, j) - h(i + 1, j)) * 1500, 0, 255); D[k + 1] = clamp(128 + (h(i, j - 1) - h(i, j + 1)) * 1500, 0, 255); D[k + 2] = (H[j * S + i] - lo) / (hi - lo) * 255; D[k + 3] = hash2(i * 3 + 1, j * 7 + 2) * 255; }
   const t = new THREE.DataTexture(D, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return (SNOW_TEX.grain = t);
 }
+/** Pravo zrno: naklon in višina iz fotografiranega snega (Poly Haven), zmešana s prejšnjim, da se vzorec ne ponavlja vidno */
+function snowGrainReal(m) {
+  const t = snowGrain(), D = t.image.data, S = 512, k = m.S / S, n = m.n; if (t._real) return; t._real = true;
+  let v0 = 0, v1 = 0, c = 0; for (let i = 0; i < S * S; i += 7) { const a = (D[i * 4] - 128), b = n[(Math.floor(i / S) * k * m.S + (i % S) * k) * 4] - 128; v0 += a * a; v1 += b * b; c++; }
+  const g = Math.sqrt(v0 / (v1 || 1));
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const q = (j * k * m.S + i * k) * 4, o = (j * S + i) * 4, L = 70, a = clamp((n[q] - 128) * g, -L, L), b = clamp((128 - n[q + 1]) * g, -L, L); D[o] = clamp(128 + (D[o] - 128) * 0.55 + a * 0.75, 0, 255); D[o + 1] = clamp(128 + (D[o + 1] - 128) * 0.55 + b * 0.75, 0, 255); D[o + 2] = clamp(D[o + 2] + (a - b) * 0.22, 0, 255); }
+  t.needsUpdate = true;
+}
 /** Izvožena proga, 12 × 48 m: zareze robnikov z nasutim robom, pometeni zavoji. rg = naklon, b = senca, a = zglajenost */
 function snowUsed() {
   if (SNOW_TEX.used) return SNOW_TEX.used; const W = 512, Hh = 2048, LX = 12, LZ = 48, PX = W / LX, PZ = Hh / LZ, c = makeCanvas(W, Hh), x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#808080"; x.fillRect(0, 0, W, Hh); x.lineJoin = "round";

@@ -17,8 +17,8 @@ Object.assign(World3D.prototype, {
   },
   _killLife(k) { const o = this[k]; if (!o) return; this.root.remove(o.g); o.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.material && m.userData.own) { if (m.material.map) m.material.map.dispose(); m.material.dispose(); } if (m.isInstancedMesh) m.dispose(); }); this[k] = null; },
   _lifePeople(n, geo, seed, kid) {
-    const m = new THREE.InstancedMesh(geo, this.mats.vc, n), r = mulberry32(seed); m.frustumCulled = false; m.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled);
-    for (let i = 0; i < n; i++) m.setColorAt(i, _c.set(kid ? [0xffd23f, 0xff7a2f, 0x37c8f0, 0xff5fa2, 0x8bd450][i % 5] : JACKETS[Math.floor(r() * JACKETS.length)])); return m;
+    const m = new THREE.InstancedMesh(geo, geo.userData.guest ? this.mats.guest : this.mats.vc, n), r = mulberry32(seed); m.frustumCulled = false; m.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled);
+    for (let i = 0; i < n; i++) m.setColorAt(i, _c.set(kid ? [0xffd23f, 0xff7a2f, 0x37c8f0, 0xff5fa2, 0x8bd450][i % 5] : (geo.userData.guest ? G_JACK : JACKETS)[Math.floor(r() * (geo.userData.guest ? G_JACK : JACKETS).length)])); return m;
   },
   _lifeSign(text, bg, fg, w, h, glow = 0.12) { const t = signTex(text, bg, fg, 512, Math.max(40, Math.round((512 * h) / w)), 90), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: glow, side: THREE.DoubleSide })); m.userData.own = true; return m; },
 
