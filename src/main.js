@@ -2832,6 +2832,8 @@ async function warmUp(tapped) {
   await wait(120);
   if (tapped()) return;
   try { if (ski.start().ok) { await nextTick(); if (!tapped()) await draw(); } } catch (e) { /* */ }
+  // vratca, štartni lok in nasprotnik: brez zastoja ob prvi tekmi
+  try { if (!tapped() && ski.active) { ski.startLive(SkiMode.LIVE[0], [{ name: "", time: 100 }]); await nextTick(); if (!tapped()) await draw(); } } catch (e) { /* */ }
   if (ski.active) ski._teardown(true);
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));

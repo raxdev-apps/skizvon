@@ -1333,9 +1333,17 @@ class World3D {
     mat.customProgramCacheKey = () => "terrain-glitter-v3";
 
     const mesh = new THREE.Mesh(g, mat);
-    mesh.receiveShadow = true;
+    mesh.name = "terrain"; mesh.visible = false;      // riše se po ploščicah: kar je za kamero, ne stane nič
+    {
+      const T = 9, tiles = []; for (let tj = 0; tj < T; tj++) for (let ti = 0; ti < T; ti++) {
+        const i0 = Math.floor(ti * (nx - 1) / T), i1 = Math.floor((ti + 1) * (nx - 1) / T), j0 = Math.floor(tj * (nz - 1) / T), j1 = Math.floor((tj + 1) * (nz - 1) / T), ix = new Uint32Array((i1 - i0) * (j1 - j0) * 6), bb = new THREE.Box3(); let q = 0;
+        for (let j = j0; j < j1; j++) { const a = (j * (nx - 1) + i0) * 6, n = (i1 - i0) * 6; ix.set(idx.subarray(a, a + n), q); q += n; }
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bb.expandByPoint(_v1.fromArray(pos, (j * nx + i) * 3));
+        const tg = new THREE.BufferGeometry(); tg.attributes = g.attributes; tg.setIndex(new THREE.BufferAttribute(ix, 1)); tg.boundingBox = bb; tg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); tg.boundingSphere.radius += 40; const m = new THREE.Mesh(tg, mat); m.receiveShadow = true; m.name = "terrain-tile"; m.matrixAutoUpdate = false; tiles.push(m); this.root.add(m);
+      }
+      let cast = false; Object.defineProperty(mesh, "castShadow", { get: () => cast, set: (v) => { cast = v; for (const m of tiles) m.castShadow = v; } });
+    }
     mesh.castShadow = this.q.shadowMap >= 2048;
-    mesh.name = "terrain";
     this.root.add(mesh);
     this.terrainMesh = mesh;
     this.terrainMat = mat;
@@ -1460,6 +1468,8 @@ class World3D {
     variants.forEach((v, vi) => {
       const list = lists[vi];
       if (!list.length) return;
+      const cells = new Map(); for (const t of list) { const k = Math.floor((t.x + d.half) / d.sizeM * 14) + "," + Math.floor((t.z + d.half) / d.sizeM * 14); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t); }
+      for (const list of cells.values()) {
       const im = new THREE.InstancedMesh(geos[vi], this.mats.vc, list.length);
       list.forEach((t, n) => {
         _m4.compose(_v1.set(t.x, t.y, t.z), _q.setFromEuler(_e.set(t.lean, t.rot, t.lean * 0.6)), _sc.set(t.h * 0.95, t.h, t.h * 0.95));
@@ -1472,6 +1482,7 @@ class World3D {
       im.name = `trees-${v.name}`;
       this.root.add(im);
       this.trees.push(im);
+      }
     });
     // gozdna masa: preproste smreke po vsem gozdu, razdeljene na polja (izločanje zunaj pogleda)
     if (!M) return;
@@ -2409,6 +2420,9 @@ class World3D {
       group.add(riders);
     }
 
+    // vozila zunaj pogleda se ne rišejo (krogla okoli cele trase)
+    { const b = new THREE.Box3().setFromPoints(cablePts), sp = b.getBoundingSphere(new THREE.Sphere()); sp.radius += 12; for (const m of [...carrier.meshes, riders]) if (m) { m.boundingSphere = sp; m.computeBoundingSphere = () => {}; m.frustumCulled = true; } }
+
     // --- vrsta pred spodnjo postajo ---
     const queue = this._buildQueue(A, dx, dz, rx, rz, vis);
     group.add(queue.mesh);
@@ -2468,7 +2482,7 @@ class World3D {
     L.queueCount = Math.max(0, Math.round(n));
     const q = L.queue;
     const vis = Math.min(q.slots.length, L.queueCount);
-    q.visible = vis;
+    q.visible = vis; q.mesh.count = vis; q.mesh.visible = vis > 0;
     for (let i = 0; i < q.slots.length; i++) {
       if (i < vis) {
         const s = q.slots[i];
@@ -2674,7 +2688,7 @@ class World3D {
       mesh.setColorAt(i, _c.set(JACKETS[Math.floor(rng() * JACKETS.length)]));
     }
     mesh.instanceColor.needsUpdate = true;
-    mesh.frustumCulled = false;
+    mesh.boundingSphere = new THREE.Box3().setFromPoints(slots.map((q) => new THREE.Vector3(q.x, q.y + 1, q.z))).getBoundingSphere(new THREE.Sphere()); mesh.boundingSphere.radius += 3; mesh.computeBoundingSphere = () => {}; mesh.count = 0; mesh.visible = false;
     mesh.castShadow = true;
     // stebrički z vrvicami
     const postsPos = [];
@@ -3243,6 +3257,7 @@ class World3D {
     let want = active ? Math.min(C.skiers.length, Math.round(this.guests * [0.06, 0.09, 0.16][this.sunK || 0])) : 0;
     const nF = this.sunK > 1 ? 36 : 22; if (this.skiFocus && !this.skiFocus.p.plan) want = Math.max(want, Math.min(C.skiers.length, nF));
     if (!list.length || this.liveRace) want = 0;
+    C.mesh.count = want; C.mesh.visible = want > 0;
     const gy = this.gy;
     for (let i = 0; i < C.skiers.length; i++) {
       const sk = C.skiers[i];
@@ -4184,6 +4199,7 @@ class World3D {
     this._updateTraffic(sdt);
     this._updateSmoke(dt);
     if (this.plotMarkers) this.plotMarkers.material.opacity = 0.55 + 0.35 * Math.sin(this.time * 3);
+    if ((this._trN = (this._trN || 0) + 1) % 20 === 1) { const on = SKI_FX.on.value > 0.5, c = this.camera.position; for (const m of this.trees || []) { const b = m.boundingSphere; m.visible = !on || !b || Math.hypot(b.center.x - c.x, b.center.z - c.z) < 800 + b.radius; } }      // posamezne podrobne smreke v daljavi zakrije gozdna masa
     // FPS (po pravi uri, da počasen telefon ne skrije težave)
     { const now = performance.now(); this._fpsAcc += Math.min(1, (now - (this._fpsLast || now)) / 1000); this._fpsLast = now; }
     this._fpsFrames++;
