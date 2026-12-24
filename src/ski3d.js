@@ -2337,7 +2337,7 @@ class SkiMode {
       const l = Math.hypot(b.x - a.x, b.z - a.z);
       if (l > 1) { dx += (b.x - a.x) / l * 1.3; dz += (b.z - a.z) / l * 1.3; }
     }
-    if (vh > 1.5) { const k = clamp(vh / 9, 0, 1) * 0.9; dx += this.vel.x / vh * k; dz += this.vel.z / vh * k; }
+    if (vh > 1.5) { const k = clamp(vh / 9, 0, 1) * 1.35; dx += this.vel.x / vh * k; dz += this.vel.z / vh * k; }
     if (this.state === "lift" && this.ride) { dx = this.ride.dx; dz = this.ride.dz; }
     const wa = Math.hypot(dx, dz) > 0.15 ? Math.atan2(dx, dz) : this.camAng === null ? this.yaw : this.camAng;
     if (this.camAng === null) this.camAng = wa;
@@ -2354,7 +2354,7 @@ class SkiMode {
     this.camPitch = this.camPitch === null ? pw : lerp(this.camPitch, pw, ease(1.6));
     this.camZoom = lerp(this.camZoom || sk, sk, ease(2));
     const port = 1 - clamp((cam.aspect - 0.45) / 0.65, 0, 1);
-    const dist = [6.9, 4.7, 21][M] * (1 + port * 0.22) + this.camZoom * 0.5;
+    const dist = [4.7, 3.5, 19][M] * (1 + port * 0.16) + this.camZoom * 0.35;
     // točka sledenja: smučar, zglajeno; v zraku kamera le delno sledi višini
     const base = _v2.set(P.x, (this.onGround ? P.y : lerp(this._groundY(P.x, P.z), P.y, 0.7)) + 0.9, P.z);
     if (!this.camLook || this.state === "lift" || this.state === "rewind") this.camLook = (this.camLook || new THREE.Vector3()).copy(base);
@@ -2364,9 +2364,9 @@ class SkiMode {
     const C = this.camLook, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     this.camPos = this.camPos || new THREE.Vector3();
     this.camPos.set(C.x - ax * dist * cp, C.y + dist * sp, C.z - az * dist * cp);
-    const g = this.gy(this.camPos.x, this.camPos.z) + 1.35;
+    const g = this.gy(this.camPos.x, this.camPos.z) + 1.15;
     if (this.camPos.y < g) this.camPos.y = g;
-    const fov = 53 + port * 9 + this.camZoom * 21 + clamp((speed - 17) / 18, 0, 1) * 11;
+    const fov = 50 + port * 7 + this.camZoom * 8 + clamp((speed - 17) / 18, 0, 1) * 7;
     if (Math.abs(cam.fov - fov) > 0.02) { cam.fov = fov; cam.updateProjectionMatrix(); }
     cam.position.copy(this.camPos);
     if (this.shake > 0.25 && this.onGround && this.state === "run") {
@@ -2374,8 +2374,9 @@ class SkiMode {
       cam.position.x += Math.sin(q * 1.13) * s; cam.position.y += Math.sin(q * 1.71 + 1) * s;
     }
     // pogled dvignjen toliko, da je smučar vedno v spodnji tretjini slike
-    const down = Math.atan2(cam.position.y - C.y, Math.hypot(cam.position.x - C.x, cam.position.z - C.z)) - Math.atan((port ? 0.36 : 0.44) * Math.tan(cam.fov * Math.PI / 360));
+    const down = Math.atan2(cam.position.y - C.y, Math.hypot(cam.position.x - C.x, cam.position.z - C.z)) - Math.atan(lerp(0.4, 0.25, port) * Math.tan(cam.fov * Math.PI / 360));
     cam.lookAt(cam.position.x + ax * 20 * Math.cos(down), cam.position.y - 20 * Math.sin(down), cam.position.z + az * 20 * Math.cos(down));
+    this.camRoll = lerp(this.camRoll || 0, this.onGround && this.state === "run" ? clamp(-this.latAcc * 0.0065, -0.075, 0.075) : 0, ease(3.2)); cam.rotateZ(this.camRoll);
     if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
     SKI_FX.on.value = 1;
     SKI_FX.cam.value.copy(cam.position);

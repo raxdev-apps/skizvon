@@ -33,7 +33,7 @@ class ContactPass {
   setSize(w, h) { const x = Math.max(1, Math.ceil(w / 2)), y = Math.max(1, Math.ceil(h / 2)); this.a.setSize(x, y); this.b.setSize(x, y); this.mA.uniforms.uT.value.set(1 / x, 1 / y); this.mB.uniforms.uT.value.set(1 / x, 1 / y); }
   _draw(r, m, t) { this.mesh.material = m; r.setRenderTarget(t); r.render(this.sc, this.cam); }
   render(r, write, read) {
-    const D = read.depthTexture, on = this.ao && D, sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    const D = read.depthTexture, on = this.ao && D; this.depth = D; const sh = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
     if (on) { const c = this.camera, u = this.mA.uniforms, t = Math.tan(c.fov * Math.PI / 360) / (c.zoom || 1); u.tD.value = D; u.uTan.value.set(t * c.aspect, t); u.uN.value = c.near; u.uF.value = c.far; this._draw(r, this.mA, this.a); this.mB.uniforms.tA.value = this.a.texture; this._draw(r, this.mB, this.b); }
     this.mC.uniforms.tDiffuse.value = read.texture; this.mC.uniforms.tA.value = this.b.texture; this.mC.uniforms.uK.value = on ? 1 : 0; this._draw(r, this.mC, this.renderToScreen ? null : write); r.shadowMap.autoUpdate = sh;
   }
@@ -54,4 +54,43 @@ function filmic(out, aa) {
       { vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.07); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); c += mix(vec3(-0.004, 0.002, 0.014), vec3(0.010, 0.003, -0.010), smoothstep(0.1, 0.9, l)) * (1.0 - abs(l - 0.5));
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.22; c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor.rgb = c; }
 }`; m.needsUpdate = true; return out;
+}
+/** Časovno glajenje: vsaka slika vzorči za delček pike drugače, prejšnje se po globini prestavijo na pravo mesto. Gozd, grebeni in rebra na snegu ne utripajo več. */
+class TemporalPass {
+  constructor(camera, contact) {
+    this.camera = camera; this.contact = contact; this.enabled = true; this.needsSwap = true; this.clear = false; this.renderToScreen = false; this.i = 0; this.n = 0; this.ok = false;
+    const rt = () => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.h = [rt(), rt()]; this.w = this.H = 2;
+    const mk = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS_FULL, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+    this.m = mk(`varying vec2 vUv; uniform sampler2D tC, tH; uniform highp sampler2D tD; uniform vec2 uP, uTan; uniform highp mat4 uM, uS; uniform vec3 uK; uniform float uN, uF, uR;
+      vec3 tm(vec3 c){ return c / (1.0 + dot(c, vec3(0.25, 0.5, 0.25))); } vec3 un(vec3 c){ return c / max(1e-3, 1.0 - dot(c, vec3(0.25, 0.5, 0.25))); }
+      vec3 hist(vec2 uv){ vec2 s = uv / uP, c = floor(s - 0.5) + 0.5, f = s - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), g = w1 + w2, a = (c - 1.0) * uP, b = (c + w2 / g) * uP, d = (c + 2.0) * uP;
+        vec4 r = vec4(texture2D(tH, vec2(b.x, a.y)).rgb, 1.0) * (g.x * w0.y) + vec4(texture2D(tH, vec2(a.x, b.y)).rgb, 1.0) * (w0.x * g.y) + vec4(texture2D(tH, b).rgb, 1.0) * (g.x * g.y) + vec4(texture2D(tH, vec2(d.x, b.y)).rgb, 1.0) * (w3.x * g.y) + vec4(texture2D(tH, vec2(b.x, d.y)).rgb, 1.0) * (g.x * w3.y); return max(r.rgb / r.a, vec3(0.0)); }
+      void main(){
+        vec3 c = texture2D(tC, vUv).rgb; if (uR > 0.5) { gl_FragColor = vec4(c, 1.0); return; }
+        vec3 q = tm(c), m = q, v = q * q; float d = textureLod(tD, vUv, 0.0).x; vec2 du = vUv;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { if (x == 0 && y == 0) continue; vec2 u = vUv + vec2(x, y) * uP; vec3 s = tm(texture2D(tC, u).rgb); m += s; v += s * s; if (x * y != 0) { float e = textureLod(tD, u, 0.0).x; if (e < d) { d = e; } } }
+        m /= 9.0; v = sqrt(max(v / 9.0 - m * m, vec3(0.0)));
+        vec4 n = vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0), p; float z = (uN * uF) / (uF - (uF - uN) * d); vec3 V = vec3(n.xy * uTan * z, -z) - uK;
+        bool me = dot(V, V) < 1.7; p = me ? uS * n : uM * n; vec2 h = p.xy / p.w * 0.5 + 0.5;
+        if (h.x < 0.0 || h.y < 0.0 || h.x > 1.0 || h.y > 1.0) { gl_FragColor = vec4(un(m * 0.5 + q * 0.5), 1.0); return; }
+        vec3 o = tm(hist(h)), k = v * (me ? 0.7 : 1.35) + 0.002, e = o - m, a = abs(e / k); float t = max(a.x, max(a.y, a.z)); if (t > 1.0) o = m + e / t;
+        gl_FragColor = vec4(un(mix(o, q, me ? 0.45 : 0.085)), 1.0); }`, { tC: { value: null }, tH: { value: null }, tD: { value: null }, uP: { value: new THREE.Vector2(1, 1) }, uTan: { value: new THREE.Vector2() }, uM: { value: new THREE.Matrix4() }, uS: { value: new THREE.Matrix4() }, uK: { value: new THREE.Vector3() }, uN: { value: 1 }, uF: { value: 2 }, uR: { value: 1 } });
+    this.c = mk("varying vec2 vUv; uniform sampler2D tC; void main(){ gl_FragColor = texture2D(tC, vUv); }", { tC: { value: null } });
+    this.VP = new THREE.Matrix4(); this.old = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.T = new THREE.Matrix4(); this.ski = new THREE.Vector3(); this.at = new THREE.Vector3(1e9, 0, 0);
+  }
+  setSize(w, h) { this.w = w; this.H = h; for (const t of this.h) t.setSize(w, h); this.m.uniforms.uP.value.set(1 / w, 1 / h); this.ok = false; }
+  /** Pred izrisom: matrike za premik prejšnje slike in delček pike zamika */
+  begin(ski) {
+    const c = this.camera, u = this.m.uniforms, hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }; c.updateMatrixWorld(); if (c.view && c.view.enabled) c.clearViewOffset();
+    this.old.copy(this.VP); this.VP.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); this.inv.copy(this.VP).invert(); u.uM.value.multiplyMatrices(this.old, this.inv);
+    if (ski) { this.T.makeTranslation(this.ski.x - ski.x, this.ski.y - ski.y, this.ski.z - ski.z); u.uS.value.multiplyMatrices(this.old, this.T).multiply(this.inv); u.uK.value.copy(ski).applyMatrix4(c.matrixWorldInverse); this.ski.copy(ski); } else u.uK.value.set(0, 0, 1e6);
+    u.uR.value = !this.ok || this.at.distanceToSquared(c.position) > 400 ? 1 : 0; this.at.copy(c.position); this.ok = true; const t = Math.tan(c.fov * Math.PI / 360) / (c.zoom || 1); u.uTan.value.set(t * c.aspect, t); u.uN.value = c.near; u.uF.value = c.far;
+    const k = (this.n++ % 8) + 1; c.setViewOffset(this.w, this.H, hal(k, 2) - 0.5, hal(k, 3) - 0.5, this.w, this.H);
+  }
+  end() { this.camera.clearViewOffset(); }
+  render(r, write, read) {
+    const u = this.m.uniforms, A = this.h[this.i], B = this.h[this.i ^= 1], sh = r.shadowMap.autoUpdate, C = this.contact; r.shadowMap.autoUpdate = false;
+    u.tC.value = read.texture; u.tH.value = A.texture; u.tD.value = C.depth; C._draw(r, this.m, B); this.c.uniforms.tC.value = B.texture; C._draw(r, this.c, this.renderToScreen ? null : write); r.shadowMap.autoUpdate = sh;
+  }
+  dispose() { for (const t of this.h) t.dispose(); this.m.dispose(); this.c.dispose(); }
 }

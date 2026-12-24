@@ -10,7 +10,8 @@ const lv = (k, v) => { let s = (LVT[getLanguage()] || LVT.en)[k]; if (v) for (co
 const LIVE_KEY = "skiresort1.live", LC = SkiMode.LIVE, LSETS = ["sun", "fresh", "ice", "spring", "fog", "storm"], FIS = [100, 80, 60, 50, 45, 40, 36, 32, 29, 26];
 /** Računalniški tekmovalci (izmišljeni); k = razdalja od zlatega časa */
 const CPU = [["Tone Klin", 0], ["Miha Vijuga", 0.02], ["Luka Smuček", 0.035], ["Anže Ledenko", 0.05], ["Jaka Robnik", 0.07], ["Matic Grbina", 0.09], ["Nejc Pršič", 0.12], ["Rok Strmec", 0.15], ["Žan Vosek", 0.19]];
-const liveData = () => { let d; try { d = JSON.parse(localStorage.getItem(LIVE_KEY)); } catch (e) { /* */ } return d && d.v === 1 ? d : { v: 1, best: {}, won: 0, cup: null, week: null }; };
+const liveData = () => { let d; try { d = JSON.parse(localStorage.getItem(LIVE_KEY)); } catch (e) { /* */ } if (d && d.v === 1 && d.cv !== 2) { d.cv = 2; d.best = {}; d.cup = null; try { localStorage.setItem(LIVE_KEY, JSON.stringify(d)); } catch (e) { /* */ } }      // nova postavitev vratc: stari časi niso primerljivi
+  return d && d.v === 1 ? d : { v: 1, cv: 2, best: {}, won: 0, cup: null, week: null }; };
 const liveSave = (d) => { try { localStorage.setItem(LIVE_KEY, JSON.stringify(d)); } catch (e) { /* kvota */ } };
 const liveTrace = (id) => { try { const t = JSON.parse(localStorage.getItem(`skiresort1.trace.${id}`)); return Array.isArray(t) && t.length > 8 ? t : null; } catch (e) { return null; } };
 const liveT = (s) => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(2).padStart(m ? 5 : 1, "0").replace(".", ","); return m ? `${m}:${r}` : r; };

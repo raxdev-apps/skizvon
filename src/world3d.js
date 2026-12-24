@@ -1078,7 +1078,7 @@ class World3D {
   }
 
   _setupComposer() {
-    if (this.aoPass) this.aoPass.dispose(); if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
+    if (this.aoPass) this.aoPass.dispose(); if (this.taa) this.taa.dispose(); this.taa = null; if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
     this.composer = null; this.aoPass = null;
     this.bloomPass = null;
     if (!this.renderer || !this.post || !this.opts.bloom || !this.q.bloom) return;
@@ -1088,15 +1088,16 @@ class World3D {
       const pr = this.renderer.getPixelRatio();
       const rt = new THREE.WebGLRenderTarget(Math.max(1, size.x * pr), Math.max(1, size.y * pr), {
         type: THREE.HalfFloatType,
-        samples: this.q.aa && !this._noAA ? 4 : 0
+        samples: 0
       });
-      if (this.q.ao) { rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType); }
+      { rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType); }
       const composer = new EffectComposer(this.renderer, rt);
+      composer.renderTarget2.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType);      // klon bi si delil isto teksturo in jo sproti brisal
       composer.addPass(new RenderPass(this.scene, this.camera));
-      this.aoPass = new ContactPass(this.camera); this.aoPass.ao = !!this.q.ao && !this._noAO; composer.addPass(this.aoPass);
+      this.aoPass = new ContactPass(this.camera); this.aoPass.ao = !!this.q.ao && !this._noAO; composer.addPass(this.aoPass); this.taa = new TemporalPass(this.camera, this.aoPass); composer.addPass(this.taa);
       const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, size.x / 2), Math.max(1, size.y / 2)), 0.35, 0.55, 0.86);
       composer.addPass(bloom);
-      composer.addPass(filmic(new OutputPass(), !(rt.samples > 0)));
+      composer.addPass(filmic(new OutputPass(), false));
       this.composer = composer;
       this.bloomPass = bloom;
     } catch (e) {
@@ -1124,7 +1125,6 @@ class World3D {
     this.renderer.setPixelRatio(clamp(g.pr < 1 ? g.pr + 0.14 : g.pr, 0.72, this.renderer.getPixelRatio()));      // morda je bila naprava zadnjič le obremenjena: poskusi stopnjo više
     if (g.li) this.setLite(true);
     if (g.ao === false || (g.ao === undefined && g.pr < 1)) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
-    if (!g.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
     if (!g.bl && this.bloomPass) this.bloomPass.enabled = false;
     this._resize();
   }
@@ -3691,7 +3691,7 @@ class World3D {
     const camDist = this.camera.position.distanceTo(target);
     this.sun.shadow.normalBias = look ? 0.05 : 1.2;
     this.sun.shadow.bias = look ? -0.000012 : -0.0004;
-    const ext = this.cameraOverride ? 62 : clamp(camDist * 0.9, 220, 2600);
+    const ext = this.cameraOverride ? (this.sun.shadow.mapSize.x >= 2048 ? 84 : 62) : clamp(camDist * 0.9, 220, 2600);
     if (Math.abs(ext - this._shadowExtent) / this._shadowExtent > 0.12) {
       this._shadowExtent = ext;
       const sc = this.sun.shadow.camera;
@@ -3700,9 +3700,11 @@ class World3D {
     }
     // zaokroži na teksel (manj migetanja)
     const texel = (this._shadowExtent * 2) / this.sun.shadow.mapSize.x;
-    const tx = Math.round(target.x / texel) * texel, tz = Math.round(target.z / texel) * texel;
-    this.sun.target.position.set(tx, target.y, tz);
-    this.sun.position.set(tx + lightDir.x * 5000, target.y + Math.max(0.05, lightDir.y) * 5000, tz + lightDir.z * 5000);
+    // korak po oseh senčne slike, ne po osi sveta: robovi senc med vožnjo ne migotajo
+    const L = this._shB || (this._shB = { d: new THREE.Vector3(), r: new THREE.Vector3(), u: new THREE.Vector3(), t: new THREE.Vector3() }); L.d.set(lightDir.x, Math.max(0.05, lightDir.y), lightDir.z).normalize(); L.r.set(0, 1, 0).cross(L.d).normalize(); L.u.crossVectors(L.d, L.r); L.t.copy(target);
+    if (this.cameraOverride) { const c = this.camera.position, dx = target.x - c.x, dz = target.z - c.z, l = Math.hypot(dx, dz) || 1; L.t.x += dx / l * ext * 0.45; L.t.z += dz / l * ext * 0.45; }
+    const sr = Math.round(L.t.dot(L.r) / texel) * texel, su2 = Math.round(L.t.dot(L.u) / texel) * texel, sd = L.t.dot(L.d); L.t.set(0, 0, 0).addScaledVector(L.r, sr).addScaledVector(L.u, su2).addScaledVector(L.d, sd);
+    this.sun.target.position.copy(L.t); this.sun.position.copy(L.t).addScaledVector(L.d, 5000);
     this.sun.target.updateMatrixWorld();
 
     // megla
@@ -3742,9 +3744,9 @@ class World3D {
     }
 
     // sneženje
-    const snowAmt = this.opts.snowfall ? clamp((W.snowCm > 0 ? 0.35 + W.snowCm / 30 : 0) * wi, 0, 1) : 0;
+    const snowAmt = this.opts.snowfall ? clamp((W.snowCm > 0 ? 0.35 + W.snowCm / 30 : 0) * wi, 0, 1) : 0, clearRace = look && this.liveClear;
     const sn = this.snow.material.uniforms;
-    sn.uOpacity.value = lerp(sn.uOpacity.value, snowAmt * 0.9, clamp(dt * 0.8, 0, 1));
+    sn.uOpacity.value = clearRace ? 0 : lerp(sn.uOpacity.value, snowAmt * 0.9, clamp(dt * 0.8, 0, 1));
     sn.uTime.value = this.time;
     sn.uCam.value.copy(this.camera.position);
     const wind = (W.wind || 3) * 0.35;
@@ -4232,19 +4234,19 @@ class World3D {
       if (this.fps < 5 || (typeof document !== "undefined" && document.hidden)) this._slow = 0;      // okno v ozadju ali zatik: to ni merilo za napravo
       else if (this.skiFocus && this.renderer) {            // smučanje mora teči gladko: najprej ločljivost, nato bleščanje in sence
         this._slow = this.fps < 42 ? (this._slow || 0) + 1 : 0;
-        if (this._slow >= (this.fps < 24 ? 1 : 2)) {
+        this._rideT = (this._rideT || 0) + 1;      // med vožnjo naj bo slika stalna: prilagajanje samo na začetku ali v sili
+        if (this._slow >= (this.fps < 24 ? 1 : 2) && (this._rideT < 12 || this.fps < 27)) {
           const pr = this.renderer.getPixelRatio();
           if (this.aoPass && this.aoPass.ao) { this.aoPass.ao = false; this._noAO = true; this._saveGfx(); }
           else if (!this._lite) { this.setLite(true); this._saveGfx(); }
           else if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
-          else if (this.composer && this.q.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
           else if (pr > 1) this.renderer.setPixelRatio(1);
           else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;      // brez menjave izhoda: sicer bi se sredi vožnje znova prevedli vsi senčilniki
           else if (pr > 0.72) this.renderer.setPixelRatio(pr - 0.14);
           if (this.renderer.getPixelRatio() !== pr || pr > 0.72) this._saveGfx();
           this._resize(); this._slow = this.fps < 24 ? 0 : -1;
         }
-      } else if (this.opts.quality === "auto" && this.renderer) {
+      } else if ((this._rideT = 0) || (this.opts.quality === "auto" && this.renderer)) {
         if (this.fps < 28) this._lowFpsTime++;
         else this._lowFpsTime = Math.max(0, this._lowFpsTime - 1);
         if (this._lowFpsTime >= 3) {
@@ -4263,7 +4265,7 @@ class World3D {
     if (!this.renderer) return;
     if (this.composer) {
       try {
-        this.composer.render();
+        if (this.taa) this.taa.begin(SKI_FX.on.value > 0.5 ? SKI_FX.ski.value : null); this.composer.render(); if (this.taa) this.taa.end();
         return;
       } catch (e) {
         console.warn("[world3d] Composer napaka – preklapljam na navaden renderer.", e);

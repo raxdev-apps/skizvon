@@ -3,13 +3,13 @@
    nasprotniki (pravi posnetki voženj ali računalniški tempo).
    ===================================================================== */
 const LIVE = [
-  { id: "smuk", no: 1, pf: [66,108,145,182,220,258,296,334,371,412,505,572,615,653,690,729,782,838,934], kind: "downhill", from: "Zvoh", long: true, cut: 1585, set: "sun", hour: 11, step: 92, half: 7.5, amp: 5.5, w: 34, gold: 95, col: "#d3222e" },
-  { id: "svsl", no: 2, pf: [70,132,195,266,332,393,449,508,564,620,662,700,736,770,804,836,868,907,953], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 6.4, amp: 6.5, w: 36, gold: 53, col: "#e8821e" },
-  { id: "vsl", no: 3, pf: [92,157,209,256,302,347,391,436,480,528,585,631,675,719,767,813,857,901,952], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.8, amp: 6, w: 40, gold: 36, col: "#1f62e0" },
-  { id: "sl", no: 4, pf: [79,147,210,270,325,369,408,451,500,549,592,629,665,698,731,764,797,834,915], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 3.3, amp: 3.3, w: 36, gold: 30, col: "#1f9d57" },
-  { id: "noc", no: 5, pf: [82,144,205,268,319,364,406,448,487,527,566,612,658,701,741,784,842,891,945], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.8, amp: 5.6, w: 36, gold: 40, col: "#8b46d6" }
+  { id: "smuk", no: 1, pf: [69,115,156,193,229,260,300,366,431,484,523,575,620,658,695,733,775,826,929], kind: "downhill", from: "Zvoh", long: true, cut: 1585, set: "sun", hour: 11, step: 84, half: 5.6, amp: 10, w: 34, gold: 80, col: "#d3222e" },
+  { id: "svsl", no: 2, pf: [76,149,203,281,342,416,479,527,589,635,683,714,756,796,826,864,892,931,971], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
+  { id: "vsl", no: 3, pf: [88,141,200,240,293,335,388,432,489,529,582,622,678,718,774,816,871,915,968], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 35, col: "#1f62e0" },
+  { id: "sl", no: 4, pf: [70,116,159,199,237,271,313,341,381,421,459,492,523,568,601,634,667,699,744], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 34, col: "#1f9d57" },
+  { id: "noc", no: 5, pf: [78,129,178,246,289,326,361,411,449,486,535,570,607,649,702,739,778,828,868], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 38, col: "#8b46d6" }
 ];
-const LIVE_MED = { gold: 1, silver: 1.1, bronze: 1.28 };
+const LIVE_MED = { gold: 1, silver: 1.06, bronze: 1.16 };
 
 const SkiLive = {
   /** Trasa kot samostojna proga (točke v pravih koordinatah gore) */
@@ -25,7 +25,7 @@ const SkiLive = {
   startLive(C, rivals = []) {
     if (!this.active) { this.noPark = true; const r = this.start(); this.noPark = false; if (!r.ok) return r; }
     this._liveOff(); this._endRace(); this._hideResult(); this._sarEnd(); this.tour = null; this.at = null; this.coach = null; this._coachShow();
-    const w = this.world, rec = this.liveRec(C); w.liveRace = true; this.markers = []; this.piste = rec; this.free = false; this._conditions(true); this._resetRun(3); const q = this._pointAt(24); this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z); this.vel.set(0, 0, 0); this.progressIdx = 0; this.camAng = null;
+    const w = this.world, rec = this.liveRec(C); w.liveRace = true; w.liveClear = C.set === "sun" || C.set === "ice"; this.markers = []; this.piste = rec; this.free = false; this._conditions(true); this._resetRun(3); const q = this._pointAt(24); this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z); this.vel.set(0, 0, 0); this.progressIdx = 0; this.camAng = null;
     this.live = { C, rec, cd: 3.6, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R;
     const lead = [...R].sort((a, b) => a.time - b.time)[0]; this.race.best = lead ? gates.map((g) => this._rivalAt(lead, g.along)) : null; this._hud.hud.classList.add("lsk"); this._hud.title.classList.remove("on"); this._tt = 0; return { ok: true };
   },
@@ -100,7 +100,7 @@ const SkiLive = {
     this.camLook = null; this.camAng = null; if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
   },
 
-  _liveOff() { const V = this.live; this.world.liveRace = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); }
+  _liveOff() { const V = this.live; this.world.liveRace = this.world.liveClear = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); }
 };
 Object.defineProperties(SkiMode.prototype, Object.getOwnPropertyDescriptors(SkiLive));
 SkiMode.LIVE = LIVE; SkiMode.LIVE_MED = LIVE_MED;
