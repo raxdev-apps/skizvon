@@ -504,30 +504,38 @@ class AlpineAudio {
   }
 
   /* --- šumenje smuči --- */
+  /* zrnat sneg (drobni poki), hrapavo struženje in mehko drsenje: trije posnetki, ki jih igra meša po hitrosti, robniku in podlagi */
+  _snowBuffer(kind) {
+    const c = this.ctx, sr = c.sampleRate, n = Math.floor(sr * 3.1), x = Math.floor(sr * 0.1), T = new Float32Array(n + x), R = Math.random; let p = 0, q = 0, e = 0, am = 0.5, to = 0.5, k = 0, r = 0, pk = 0;
+    for (let i = 0; i < n + x; i++) {
+      const w = R() * 2 - 1; p = 0.985 * p + 0.015 * w; q = 0.86 * q + 0.14 * w;
+      if (kind === "grain") { if (R() < 1500 / sr) { e = Math.pow(R(), 3.2) * 1.5; r = Math.exp(-1 / (sr * (0.0004 + R() * 0.0022))); } e *= r; T[i] = w * e + w * 0.1; }
+      else if (kind === "scrape") { if (--k <= 0) { to = 0.18 + R() * R() * 1.1; k = Math.floor(sr / (26 + R() * 46)); } am += (to - am) * 0.004; T[i] = (q * 1.7 + w * 0.32) * am; }
+      else T[i] = p * 5.5 + q * 0.5;
+      pk = Math.max(pk, Math.abs(T[i]));
+    }
+    const B = c.createBuffer(1, n, sr), d = B.getChannelData(0); let s2 = 0; for (let i = 0; i < n; i++) { const u = i < x ? i / x : 1; d[i] = i < x ? T[i] * Math.sqrt(u) + T[n + i] * Math.sqrt(1 - u) : T[i]; s2 += d[i] * d[i]; }
+    const g = 0.2 / Math.sqrt(s2 / n); for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, d[i] * g)); return B;
+  }
+
   _initSki() {
-    const ctx = this.ctx;
-    const src = this._noiseSource();
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 1200;
-    bp.Q.value = 1.1;
-    this.skiGain = ctx.createGain();
-    this.skiGain.gain.value = 0;
-    src.connect(bp);
-    bp.connect(this.skiGain);
-    this.skiGain.connect(this.sfx);
-    this.skiFilter = bp;
-    const src2 = this._noiseSource();
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 2500;
-    this.rushGain = ctx.createGain();
-    this.rushGain.gain.value = 0;
-    src2.connect(hp);
-    hp.connect(this.rushGain);
-    this.rushGain.connect(this.sfx);
-    src.start();
-    src2.start(ctx.currentTime + 0.2);
+    const c = this.ctx, out = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : null; out.gain.value = 1.35; if (pan) { out.connect(pan); pan.connect(this.sfx); } else out.connect(this.sfx); this.skiPan = pan;
+    const B = { grain: this._snowBuffer("grain"), scrape: this._snowBuffer("scrape"), glide: this._snowBuffer("glide") }, L = (buf, type, f, Q) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = B[buf]; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = Q; g.gain.value = 0; s.connect(F); F.connect(g); g.connect(out); s.start(c.currentTime, Math.random() * 2); return { s, F, g }; };
+    this.sk = { glide: L("glide", "lowpass", 500, 0.5), hiss: L("grain", "bandpass", 3200, 0.5), carve: L("grain", "bandpass", 2100, 0.8), body: L("scrape", "bandpass", 420, 0.9), skid: L("scrape", "bandpass", 1100, 0.45), ice: L("scrape", "bandpass", 3900, 3.2) };
+  }
+
+  /** Smuči na snegu: drsenje, rez robnika, struženje postrani, led in pršič */
+  _skiMix(info, now, speed, on) {
+    const K = this.sk, set = (l, v, f, r, tc = 0.045) => { l.g.gain.setTargetAtTime(v, now, on ? tc : 0.05); if (f) l.F.frequency.setTargetAtTime(f, now, 0.06); if (r) l.s.playbackRate.setTargetAtTime(r, now, 0.08); };
+    if (!on) { for (const k in K) set(K[k], 0); return; }
+    const sp = clamp(speed / 26, 0, 1.15), roll = clamp(speed / 4, 0, 1), ice = info.skiIce || 0, edge = clamp((info.skiEdge || 0) * 1.25, 0, 1.3), skid = clamp((info.skiSkid || 0) * 1.3 + (info.skiBrake ? 0.75 * roll : 0), 0, 1.3), soft = info.skiPowder ? 1 : 0, hard = 1 - soft * 0.8, rate = 0.62 + sp * 0.75;
+    set(K.glide, roll * (0.1 + sp * 0.5 + soft * 0.35), 260 + speed * 26 + soft * 160, 0.8 + sp * 0.5);
+    set(K.hiss, roll * hard * (0.05 + sp * 0.34), 2400 + speed * 75, rate);
+    set(K.carve, roll * hard * Math.pow(edge, 0.85) * (0.3 + sp * 1.25), 1500 + edge * 1300 + speed * 22 + ice * 700, rate * (0.92 + edge * 0.22));
+    set(K.body, roll * hard * (edge * 0.35 + skid * 0.6) * (0.35 + sp * 0.9), 300 + speed * 9, 0.8 + sp * 0.5);
+    set(K.skid, roll * (1 - soft * 0.55) * skid * (0.45 + sp * 1.15), (soft ? 520 : 900) + speed * 16 + ice * 800, 0.85 + sp * 0.4);
+    set(K.ice, roll * ice * (edge * 0.45 + skid * 0.7) * (0.3 + sp), 3300 + edge * 900, 0.9 + sp * 0.5);
+    if (this.skiPan) this.skiPan.pan.setTargetAtTime(clamp(-(info.skiTurn || 0) * 0.32, -0.32, 0.32), now, 0.08);
   }
 
   /* --- brnenje žičnic --- */
@@ -877,7 +885,7 @@ class AlpineAudio {
     const ski = this.mode === "ski";
     this.sunK = info.sun || 0; this._party(info.party || 0);
     const near = (1 - Math.min(1, (info.party || 0) * 4)) * (this.musicV === undefined ? 0.7 : this.musicV / 100), musicTarget = this.station === "mir" ? near * 0.5 : 0;
-    this.radioOut.gain.setTargetAtTime(near * (ski ? 0.5 : 0.56), now, 0.25);
+    this.radioOut.gain.setTargetAtTime(near * (ski ? 0.5 - 0.26 * clamp((info.skiSpeed || 0) / 14, 0, 1) : 0.56), now, 0.25);
     this._nature(info, now);
     this.music.gain.setTargetAtTime(musicTarget, now, 0.8);
     // veter
@@ -889,18 +897,7 @@ class AlpineAudio {
     this.windFilter.frequency.setTargetAtTime(320 + wind * 18 + speed * (ski ? 26 : 14), now, 0.25);
     this.whistleGain.gain.setTargetAtTime(wind > 12 ? (wind - 12) / 40 * gust : 0, now, 0.6);
     // smuči
-    if (ski && info.onGround) {
-      const ice = info.skiIce || 0, edge = Math.min(1.4, (info.skiEdge || 0) * (1 + ice * 0.5));
-      const skid = info.skiSkid || 0, soft = info.skiPowder, rattle = soft ? 0 : (0.5 + ice) * (0.75 + 0.25 * Math.sin(now * 61) * Math.sin(now * 37));
-      // rezanje = visok sik, zdrsavanje = hrapavo struženje, pršič = zamolklo šumenje
-      this.skiGain.gain.setTargetAtTime(clamp(speed / 17, 0, 1) * (soft ? 0.12 + edge * 0.14 : (0.12 + edge * 0.27 + skid * 0.42) * (0.8 + rattle * 0.4)), now, 0.04);
-      this.skiFilter.frequency.setTargetAtTime(soft ? 330 + speed * 14 : skid > 0.15 ? 850 + skid * 500 + speed * 12 + ice * 1100 : 900 + edge * 2300 + speed * 26 + ice * 900, now, 0.06);
-      this.skiFilter.Q.setTargetAtTime(skid > 0.15 ? 0.6 : 1.3, now, 0.08);
-      this.rushGain.gain.setTargetAtTime(clamp((speed - 5) / 18, 0, 1) * 0.2, now, 0.2);
-    } else {
-      this.skiGain.gain.setTargetAtTime(0, now, 0.08);
-      this.rushGain.gain.setTargetAtTime(ski ? clamp(speed / 30, 0, 1) * 0.06 : 0, now, 0.3);
-    }
+    this._skiMix(info, now, speed, ski && !!info.onGround);
     // žičnice
     this._cat(info.cat);
     const prox = ski ? 0 : info.liftProx || 0;
@@ -2869,7 +2866,7 @@ async function boot() {
   S.offline = sim.hasSave() ? sim.load() : null;
   if (!sim.state) sim.newGame();
 
-  SkiMode.assist = S.settings.assist !== false; SkiMode.ctl = ["one", "two", "btn"].includes(S.settings.ctl) ? S.settings.ctl : "one";
+  SkiMode.assist = S.settings.assist !== false; SkiMode.ctl = ["one", "two", "btn"].includes(S.settings.ctl) ? S.settings.ctl : "btn";
   world = new World3D($("scene-root"), {
     quality: S.settings.quality,
     shadows: S.settings.shadows,
@@ -2989,6 +2986,7 @@ function loop(now) {
     skiSpeed: skiing && !ski.cat ? ski.vel.length() : 0,
     skiEdge: skiing ? ski.edge || 0 : 0,
     skiSkid: skiing ? ski.skid || 0 : 0,
+    skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? ski.steerS || 0 : 0,
     skiPowder: skiing && (ski.surf === "powder" || !!(ski.cond && ski.cond.fresh)), skiIce: skiing ? ski.icy || 0 : 0,
     onGround: skiing ? ski.onGround && ski.state === "run" : false,
     cat: skiing && ski.cat ? { v: Math.abs(ski.cat.v), load: ski.cat.pit || 0, down: ski.cat.lift < 0.5 } : null,

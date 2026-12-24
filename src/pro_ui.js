@@ -8,9 +8,9 @@ const PUT = {
 };
 const CTL = ["one", "two", "btn"], CTL_I = ['<path d="M12 21a5 5 0 0 0 5-5V8.500a2 2 0 0 0-4 0V4.500a2 2 0 0 0-4 0V14l-2-1.500a1.700 1.700 0 0 0-2.200 2.500L8.500 19.500A5 5 0 0 0 12 21z"/>', '<path d="M7 20c-2 0-3.500-1.500-3.500-3.500v-7a1.700 1.700 0 0 1 3.400 0V13M17 20c2 0 3.500-1.500 3.500-3.500v-7a1.700 1.700 0 0 0-3.400 0V13M12 4v16"/>', '<circle cx="6.500" cy="12" r="4.500"/><circle cx="17.500" cy="12" r="4.500"/><path d="M7.500 10 5.500 12l2 2M16.500 10l2 2-2 2"/>'];
 /** Izbira krmiljenja: v pavzi in v nastavitvah */
-function ctlPick() { const c = CTL.indexOf(SkiMode.ctl || "one"); return `<div class="ctl"><h4>${esc(pu("ctl"))}</h4><div role="radiogroup">${CTL.map((k, i) => `<button role="radio" data-ctl="${k}" aria-checked="${i === c}"><svg viewBox="0 0 24 24">${CTL_I[i]}</svg>${esc(pu("ctls")[i])}</button>`).join("")}</div><p>${esc(pu("ctlH")[c])}</p></div>`; }
+function ctlPick() { const c = CTL.indexOf(SkiMode.ctl || "btn"); return `<div class="ctl"><h4>${esc(pu("ctl"))}</h4><div role="radiogroup">${CTL.map((k, i) => `<button role="radio" data-ctl="${k}" aria-checked="${i === c}"><svg viewBox="0 0 24 24">${CTL_I[i]}</svg>${esc(pu("ctls")[i])}</button>`).join("")}</div><p>${esc(pu("ctlH")[c])}</p></div>`; }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-ctl]"); if (!b) return; S.settings.ctl = SkiMode.ctl = b.dataset.ctl; saveSettings(); audio.play("click"); if (ski && ski.live) ski.setCtl(); document.querySelectorAll(".ctl").forEach((n) => { n.outerHTML = ctlPick(); }); });
-const ctlHint = () => (matchMedia("(hover: hover) and (pointer: fine)").matches ? pu("hint") : pu("ctlH")[CTL.indexOf(SkiMode.ctl || "one")]);
+const ctlHint = () => (matchMedia("(hover: hover) and (pointer: fine)").matches ? pu("hint") : pu("ctlH")[CTL.indexOf(SkiMode.ctl || "btn")]);
 const pu = (k, v) => { let s = (PUT[getLanguage()] || PUT.en)[k]; if (v) for (const q in v) s = s.replace(`{${q}}`, v[q]); return s; };
 let pauseEl = null;
 
