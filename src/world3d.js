@@ -689,8 +689,9 @@ function createMaterials() {
   const road = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.9 });
   { calm(window, "0.24"); const k0 = window.onBeforeCompile; window.onBeforeCompile = (sh) => { k0(sh); sh.uniforms.uSkyK = MATS.sky; sh.fragmentShader = SKY_GLSL + sh.fragmentShader.replace("#include <opaque_fragment>", "{ vec3 Vn = normalize(vViewPosition), Rw = inverseTransformDirection(reflect(-Vn, normal), viewMatrix); float fr = (0.16 + 0.7 * pow(1.0 - clamp(dot(Vn, normal), 0.0, 1.0), 3.5)) * (1.0 - clamp(emissive.r, 0.0, 1.0)); outgoingLight = mix(outgoingLight, skyRef(Rw), fr); }\n#include <opaque_fragment>"); }; window.customProgramCacheKey = () => "win-ref"; }
   calm(lamp, "0.22"); calm(lampRed, "0.35");
-  const tree = treeMaterial({ onBeforeCompile: fx }), house = houseMaterial(fx), pane = paneMaterial(), guest = guestMaterial(vc); glassReal(glass, "cab"); glassReal(bubble, "bub");
-  return { vc, tree, house, pane, guest, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
+  const tree = treeMaterial({ onBeforeCompile: fx }), house = houseMaterial(fx), machine = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), pane = paneMaterial(), guest = guestMaterial(vc); glassReal(glass, "cab"); glassReal(bubble, "bub");
+  machine.onBeforeCompile = (sh) => { realize(sh, false); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.26 + diffuseColor.rgb * 0.05;"); }; machine.customProgramCacheKey = () => "machine-1";
+  return { vc, tree, house, pane, guest, machine, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
 }
 
 /* =====================================================================
@@ -2734,7 +2735,7 @@ class World3D {
     L.wheels[1].rotation.y += wheelSpin;
     const cb = L.carrier;
     const gy = this.gy;
-    let riderIdx = 0, nHi = 0; const rHi = this.q.trees > 7000 ? 8100 : 3600;
+    let riderIdx = 0, nHi = 0; const rM = this.q.trees > 7000 ? 14400 : 6400, rHi = (L._rh = Math.min(rM, (L._rh || rM) * (L._full ? 0.94 : 1.03)));
     const seats = L.seatsPer;
     const shown = L.buildK === undefined ? L.count : Math.floor(L.count * L.buildK);
     for (let i = 0; i < L.count; i++) {
@@ -2794,6 +2795,7 @@ class World3D {
         }
       }
     }
+    L._full = cb.hi && nHi >= cb.hi.instanceMatrix.count;
     if (cb.hi) { cb.hi.count = nHi; cb.hi.visible = nHi > 0; if (nHi) cb.hi.instanceMatrix.needsUpdate = true; }
     if (L.armsHi && (L._tn = (L._tn || 0) + 1) % 12 === 1) {      // glave najbližjih stebrov
       const c = this.camera.position; let n = 0; L.towersPos.forEach((t, i) => { const near = i < L.arms.count && n < L.armsHi.instanceMatrix.count && (t.x - c.x) ** 2 + (t.z - c.z) ** 2 + (t.g + t.h - c.y) ** 2 < rHi * 1.3; _m4.compose(_v1.set(t.x, t.g + t.h, t.z), _q.setFromAxisAngle(_up, L.yaw), _sc.set(1, 1, 1)); if (near) L.armsHi.setMatrixAt(n++, _m4); L.arms.setMatrixAt(i, near ? _zero : _m4); });
@@ -3351,28 +3353,17 @@ class World3D {
 
   _createGroomer(index) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(mergeGeos([
-      P(Box(3.2, 1.6, 4.6), 0xd32f2f, 0, 1.75, 0),
-      P(Box(2.6, 1.5, 2.2), 0xd32f2f, 0, 3.3, 0.5),
-      P(Box(0.9, 1.1, 5.2), 0x1d1f23, 1.6, 0.6, 0),
-      P(Box(0.9, 1.1, 5.2), 0x1d1f23, -1.6, 0.6, 0),
-      P(Box(4.8, 1.2, 0.35), 0xc9cdd2, 0, 0.9, 3.4, -0.2, 0, 0),
-      P(Box(4.4, 0.6, 1.2), 0x2a2d33, 0, 0.6, -3.1),
-      P(Box(2.7, 0.15, 2.3), 0xf4f7fb, 0, 4.12, 0.5),
-      P(Box(0.4, 0.4, 0.6), 0x2a2d33, 0.9, 4.25, 0.3)
-    ]), this.mats.vc);
+    const body = new THREE.Mesh(this._catG = this._catG || groomerGeo(), this.mats.vc);
     body.castShadow = true;
     group.add(body);
-    const glass = new THREE.Mesh(mergeGeos([P(Box(2.62, 1.0, 2.0), 0xffffff, 0, 3.45, 0.55)]), this.mats.glass);
+    const glass = new THREE.Mesh(groomerGlass(), this.mats.glass);
     group.add(glass);
     const lights = new THREE.Mesh(mergeGeos([
-      P(Box(0.4, 0.25, 0.1), 0xffffff, 0.8, 2.3, 2.32),
-      P(Box(0.4, 0.25, 0.1), 0xffffff, -0.8, 2.3, 2.32),
-      P(Box(1.8, 0.2, 0.1), 0xffffff, 0, 4.15, 1.6)
+      ...[-0.95, -0.57, -0.19, 0.19, 0.57, 0.95].map((x) => P(Box(0.24, 0.15, 0.08), 0xffffff, x, 3.12, 1.42)), P(Box(0.24, 0.15, 0.08), 0xffffff, -0.85, 1.42, 2.36), P(Box(0.24, 0.15, 0.08), 0xffffff, 0.85, 1.42, 2.36)
     ]), this.mats.headlight);
     group.add(lights);
-    const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.35), this.mats.lampAmber);
-    beacon.position.set(-0.8, 4.35, 0.2);
+    const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.2, 10), this.mats.lampAmber);
+    beacon.position.set(-0.7, 3.14, 0.3);
     group.add(beacon);
     this.root.add(group);
     const g = { group, beacon, index, piste: null, path: null, s: 0, phase: "parked", spot: this.groomerSpots[index] || null, dirSign: 1, lastIdx: -1 };
@@ -3497,31 +3488,15 @@ class World3D {
      --------------------------------------------------------------- */
   _createHelicopter() {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(mergeGeos([
-      P(Sph(1.4, 14, 10), 0x111823, 0, 1.8, 0, 0, 0, 0, 1, 0.85, 1.8),
-      P(Cyl(0.18, 0.32, 5.5, 8), 0x111823, 0, 2.0, -4.2, Math.PI / 2, 0, 0),
-      P(Box(0.12, 1.6, 1.0), 0x111823, 0, 2.7, -6.8),
-      P(Box(2.9, 0.08, 0.6), 0xe8c878, 0, 1.6, 0.4),
-      P(Box(0.1, 0.1, 3.6), 0x2a2f36, 0.95, 0.15, 0),
-      P(Box(0.1, 0.1, 3.6), 0x2a2f36, -0.95, 0.15, 0),
-      P(Box(0.08, 0.6, 0.08), 0x2a2f36, 0.95, 0.5, 1),
-      P(Box(0.08, 0.6, 0.08), 0x2a2f36, -0.95, 0.5, 1),
-      P(Box(0.08, 0.6, 0.08), 0x2a2f36, 0.95, 0.5, -1),
-      P(Box(0.08, 0.6, 0.08), 0x2a2f36, -0.95, 0.5, -1),
-      P(Cyl(0.2, 0.2, 0.5, 8), 0x2a2f36, 0, 3.3, 0)
-    ]), this.mats.vcMetal);
+    const body = new THREE.Mesh(heliGeo(0x1d2a3c, 0xe8c878), this.mats.vc); body.position.y = 1.85;
     body.castShadow = true;
     group.add(body);
-    const glass = new THREE.Mesh(new THREE.SphereGeometry(1.0, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), this.mats.glass);
-    glass.scale.set(1.15, 0.8, 1.2);
-    glass.position.set(0, 2.0, 1.4);
-    glass.rotation.x = 0.9;
-    group.add(glass);
-    const rotor = new THREE.Mesh(mergeGeos([P(Box(11, 0.06, 0.32), 0x1a1d22, 0, 0, 0), P(Box(0.32, 0.06, 11), 0x1a1d22, 0, 0, 0)]), this.mats.vc);
-    rotor.position.y = 3.6;
+
+    const rotor = new THREE.Mesh(heliRotor(), this.mats.vc);
+    rotor.position.y = 3.98;
     group.add(rotor);
-    const tail = new THREE.Mesh(mergeGeos([P(Box(0.05, 1.6, 0.18), 0x1a1d22, 0, 0, 0)]), this.mats.vc);
-    tail.position.set(0.15, 2.7, -6.8);
+    const tail = new THREE.Mesh(mergeGeos([0, 1, 2].map((i) => PM(10, P(Box(0.03, 0.9, 0.08), 0x3b424a, 0, 0, 0, i * 1.047)))), this.mats.vc);
+    tail.position.set(0.04, 2.63, -7.15);
     group.add(tail);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 4), this.mats.lampRed);
     beacon.position.set(0, 0.1, -2.0);

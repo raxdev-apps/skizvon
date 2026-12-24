@@ -7,12 +7,7 @@ const moundOf = (v) => { const h = Math.cbrt(Math.max(0, v) / 11.4); return { h,
 Object.assign(World3D.prototype, {
   _gunGeo() {
     if (this._gg) return this._gg;
-    const N = 0x20262e, B = 0x1f62e0, W = 0xf2f5f8, t = Math.PI / 2 - 0.5, a = [];
-    a.push(P(Box(1.7, 0.16, 1.7), 0x8d96a0, 0, 0.1, 0), P(Cyl(0.13, 0.2, 2.5, 10), 0x8d96a0, 0, 1.3, 0), P(Box(0.55, 0.8, 0.42), B, 0, 1.15, -0.42), P(Box(0.35, 0.3, 0.03), 0x9fd0ea, 0, 1.3, -0.645));
-    for (const s of [-1, 1]) a.push(P(Box(0.1, 0.95, 0.2), N, s * 0.72, 2.75, 0)); a.push(P(Box(1.5, 0.14, 0.2), N, 0, 2.36, 0));
-    a.push(P(Cyl(0.6, 0.66, 1.5, 22), YEL, 0, 3.0, 0.05, t, 0, 0), P(Cyl(0.69, 0.62, 0.26, 22), W, 0, 3.4, 0.72, t, 0, 0), P(Cyl(0.55, 0.55, 0.05, 22), N, 0, 3.47, 0.84, t, 0, 0), P(Cyl(0.7, 0.62, 0.2, 22), N, 0, 2.63, -0.62, t, 0, 0), P(Cyl(0.18, 0.18, 0.5, 12), 0x8d96a0, 0, 3.42, 0.76, t, 0, 0));
-    a.push(P(Cyl(0.07, 0.07, 1.3, 8), 0xc8161d, 0.3, 0.14, -1.1, Math.PI / 2, 0, 0));
-    return (this._gg = mergeGeos(a));
+    return (this._gg = fanGunGeo());
   },
   _moundGeo() {
     if (this._mg) return this._mg;

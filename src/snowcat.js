@@ -108,7 +108,7 @@ const SkiCat = {
     const w = this.world; this.state = "cat"; this.coach = null; this._coachShow(); this._hud.title.classList.remove("on"); this._tt = 0;
     this.skier.root.visible = false; this.seat.visible = false; this.blob.visible = false; this.air.mesh.visible = false; this.rush.group.visible = false;
     w.catNight = true; this.sim.catBusy = id; this._catCrowd = w.skierCrowd && w.skierCrowd.mesh; for (const g of w.groomers) g.group.visible = false; if (this._catCrowd) this._catCrowd.visible = false;
-    this.catM = buildSnowcat(w.tex.dot); this.root.add(this.catM.g);
+    this.catM = buildSnowcat(w.tex.dot); this.catM.g.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.attributes.color && o.material.isMeshStandardMaterial) { w.tagGeo(o.geometry); o.material = w.mats.machine; } }); this.root.add(this.catM.g);
     this._hud.hud.classList.add("cat"); const el = document.getElementById("catHud"); el.classList.add("on"); this._catEl = { el, pct: el.querySelector("b"), bar: el.querySelector("u"), sub: el.querySelector("small"), cv: document.getElementById("catMap"), back: document.getElementById("catBack") };
     this._catEl.back.textContent = ct("away"); this._catEl.back.onclick = () => { this._catPlace(); };
     this._catSection(P.next < 0 ? 0 : P.next); return { ok: true };

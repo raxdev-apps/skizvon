@@ -4,7 +4,7 @@
    ===================================================================== */
 const MAT_FORCE = { 0x9c3b2e: 1, 0x2f5d50: 1, 0xc98a3a: 1, 0x9b7a55: 6, 0xa7855e: 6, 0x8f6f4c: 6, 0x4a3a31: 5, 0x4a3426: 5, 0x3a322c: 5, 0x3a2f2a: 5, 0x4a5561: 5, 0x2f5d46: 7, 0x7d2b24: 7, 0x3c4f66: 7,
   0x8f9399: 2, 0x8d8a84: 2, 0x9a8f80: 2, 0x9a938a: 2, 0x6d6a66: 2, 0x8f8a80: 2, 0x9aa0a8: 12, 0x8a9098: 12, 0xc4c1b8: 12, 0xc9c5ba: 12, 0xd8d5cc: 12, 0x9a9c98: 12, 0x6f767e: 12, 0x39424b: 12, 0xd6d2c6: 12, 0x8d8a82: 12,
-  0x2c78c0: 11, 0x1d4f86: 10, 0x2f6fb2: 10, 0xd8232b: 10, 0x24588f: 10, 0x1a2029: 17, 0x3b3f47: 10, 0x2b3340: 10, 0xffffff: 0, 0xd8a47c: 0 };
+  0x2c78c0: 11, 0x1d4f86: 10, 0x2f6fb2: 10, 0xd8232b: 10, 0x24588f: 10, 0x1a2029: 17, 0x3b3f47: 10, 0x2b3340: 10, 0xffffff: 0, 0xd8a47c: 0, 0xf2b01e: 10, 0xf26a1b: 10, 0x23282f: 10 };
 /** 0 gladko · 1 brunarica · 2 kamen · 3 omet · 4 sneg · 5 skodle · 6 terasa · 7 navpične deske · 8 jeklo · 10 barvana pločevina · 11 valovita pločevina · 12 beton · 13 blago · 14 usnje · 15 sod · 16 rebrasta pločevina */
 function matOfHex(hex) {
   if (MAT_FORCE[hex] !== undefined) return MAT_FORCE[hex]; const r = hex >> 16, g = (hex >> 8) & 255, b = hex & 255, M = Math.max(r, g, b), m = Math.min(r, g, b), s = (M - m) / (M || 1);

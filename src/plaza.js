@@ -145,12 +145,12 @@ Object.assign(World3D.prototype, {
     // bolnišnica s pristajališčem za helikopter
     {
       const [hx, hz] = CLINIC.hut, [qx, qz] = CLINIC.pad, W = 0xf3f1ea, GR = 0x1f8a57;
-      const h = [P(Box(9.4, 1.6, 6.4), 0x8f9399, 0, -0.35, 0), P(Box(9, 3, 6), W, 0, 1.95, 0), P(Box(9.1, 0.4, 6.1), GR, 0, 0.75, 0), P(Box(1.5, 2.2, 0.14), 0x26343f, 0, 1.55, 3.02), P(Box(2.4, 0.14, 1.5), GR, 0, 2.85, 3.6), P(Box(2.4, 0.3, 1.6), 0x8f9399, 0, 0.3, 3.7)];
-      for (const x of [-3, 3]) h.push(P(Box(1.8, 1.2, 0.12), 0x7fb2cc, x, 2.05, 3.02), P(Box(2, 0.1, 0.2), W, x, 1.4, 3.08));
-      for (const s of [-1, 1]) h.push(P(Box(0.14, 1.3, 1.8), 0x7fb2cc, s * 4.5, 2.05, 0));
+      const h = [P(Box(9.4, 1.6, 6.4), 0x8f9399, 0, -0.35, 0), P(Box(9, 3, 6), W, 0, 1.95, 0), P(Box(9.1, 0.4, 6.1), GR, 0, 0.75, 0), PM(10, P(Box(1.7, 2.35, 0.1), 0xdfe3e6, 0, 1.6, 3.0)), PM(17, P(Box(0.7, 2.1, 0.14), 0x1a2029, -0.38, 1.52, 3.02)), PM(17, P(Box(0.7, 2.1, 0.14), 0x1a2029, 0.38, 1.52, 3.02)), P(Box(2.4, 0.14, 1.5), GR, 0, 2.85, 3.6), P(Box(2.4, 0.3, 1.6), 0x8f9399, 0, 0.3, 3.7)];
+      for (const x of [-3, 3]) h.push(PM(17, P(Box(1.8, 1.2, 0.12), 0x1a2029, x, 2.05, 3.02)), PM(10, P(Box(0.08, 1.2, 0.05), W, x, 2.05, 3.1)), PM(10, P(Box(2, 0.1, 0.12), W, x, 2.7, 3.06)), P(Box(2, 0.1, 0.2), W, x, 1.4, 3.08));
+      for (const s of [-1, 1]) h.push(PM(17, P(Box(0.14, 1.3, 1.8), 0x1a2029, s * 4.5, 2.05, 0)));
       h.push(P(Box(2, 0.62, 0.1), GR, -3.2, 5.35, 3.1), P(Box(0.62, 2, 0.12), GR, -3.2, 5.35, 3.1), P(Box(2.7, 2.7, 0.08), 0xffffff, -3.2, 5.35, 3.03));
       gableRoof(h, 9, 6, 3.45, 0.42, 0x4a5561, SNOW, 0.5); put(h, hx, hz, Math.PI / 2); obs(hx, hz, 5);
-      sign("BOLNIŠNICA", "#1f8a57", "#ffffff", 4.6, 0.9, hx + 3.14, 4.0, hz - 1.4, Math.PI / 2);
+      sign("BOLNIŠNICA", "#1f8a57", "#ffffff", 4.6, 0.9, hx + 3.98, 4.05, hz - 1.4, Math.PI / 2);
       const pad = put([P(Cyl(6.6, 7, 1.7, 36), 0x6f767e, 0, -0.35, 0), P(Cyl(6.3, 6.3, 0.06, 36), 0x39424b, 0, 0.52, 0), P(new THREE.RingGeometry(5.3, 5.7, 40).rotateX(-Math.PI / 2), 0xffffff, 0, 0.57, 0), P(Box(0.7, 0.04, 4.2), 0xffffff, -1.3, 0.57, 0), P(Box(0.7, 0.04, 4.2), 0xffffff, 1.3, 0.57, 0), P(Box(2.2, 0.04, 0.7), 0xffffff, 0, 0.57, 0)], qx, qz); void pad;
       for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283; put([P(Sph(0.13, 6, 4), 0x8dffb0, 0, 0.62, 0)], qx + Math.cos(a) * 6.05, qz + Math.sin(a) * 6.05, 0, Y(...plzAt(qx, qz)) - Y(...plzAt(qx + Math.cos(a) * 6.05, qz + Math.sin(a) * 6.05)), glow); }
     }
