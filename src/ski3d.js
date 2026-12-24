@@ -889,7 +889,7 @@ class SkiInput {
         if (!p || p.id !== e.pointerId) return;
         p.x = e.clientX; p.y = e.clientY;
         // poteg navzgor na snegu = skok
-        if (!this.air && !p.jumped && p.y0 - p.y > 34) {
+        if (!this.air && !p.jumped && p.y0 - p.y > 46 && p.y0 - p.y > Math.abs(p.x - p.x0) * 1.6 && this.now() - p.t < 380) {
           p.jumped = true;
           this.pop = clamp((p.y0 - p.y) / 34 * 0.8, 0.7, 1);
           if (this.pads.l) this.pads.l.jumped = true;
@@ -911,24 +911,23 @@ class SkiInput {
     }
     const click = (id, key) => on(document.getElementById(id), "click", () => { this[key] = true; });
     click("skiRewind", "rewindPressed"); click("skiCam", "camPressed"); click("skiLift", "liftPressed"); click("skiSnack", "snackPressed"); click("skiMapBtn", "mapPressed"); click("skiExit", "exitPressed"); click("skiBack", "backPressed");
-    // Smuk = drsnik: palec kamor koli na tirnico, gumb mu sledi; levo/desno zavija, dol zavira, gor skoči; ko spustiš, ostaneš v smuku, kratek dotik ga izklopi
+    // Smuk = drsnik: palec kamor koli na tirnico, gumb mu sledi; levo/desno zavija, dol zavira; ko spustiš, ostaneš v smuku, kratek dotik ga izklopi
     const tk = document.getElementById("skiTuck"), rail = document.getElementById("skiRail"), hold = (v) => { for (const e of [tk, rail]) if (e) e.classList.toggle("hold", v); };
     const knob = (v) => tk.style.setProperty("--dx", v.toFixed(1) + "px");
-    const range = () => { const a = rail ? rail.getBoundingClientRect().width : 0, b = tk.offsetWidth; return clamp((a - b) / 2 - 2, 44, 78); };
+    const range = () => { const a = rail ? rail.getBoundingClientRect().width : 0, b = tk.offsetWidth; return clamp((a - b) / 2 - 2, 44, 104); };
     const drag = (p) => {
       const L = p.r; if (p.x - p.x0 > L) p.x0 = p.x - L; else if (p.x0 - p.x > L) p.x0 = p.x + L;      // središče sledi prstu: zasuk v drugo smer prime takoj
       const dx = p.x - p.x0, dy = p.y - p.y0; if (Math.hypot(dx, dy) > 9) p.moved = true;
-      if (!this.air && !p.popped && -dy > 46 && -dy > Math.abs(dx) * 1.5) { p.popped = true; this.pop = 0.9; } if (dy > -14) p.popped = false;
       knob(dx); tk.classList.toggle("brk", dy > 52 && dy > Math.abs(dx) * 0.9);
     };
-    const down = (el) => (e) => {
+    const zone = document.getElementById("skiZone"), down = (el) => (e) => {
       e.preventDefault(); if (this.stick) return; try { el.setPointerCapture(e.pointerId); } catch (err) { /* */ }
       const b = tk.getBoundingClientRect(), c = b.left + b.width / 2, on = Math.hypot(e.clientX - c, e.clientY - b.top - b.height / 2) < b.width / 2 + 6;
-      this.stick = { id: e.pointerId, x0: on ? e.clientX : c, y0: e.clientY, x: e.clientX, y: e.clientY, r: range(), t: this.now(), moved: !on, popped: false }; this.tuckPressed = true; hold(true); drag(this.stick);
+      this.stick = { id: e.pointerId, x0: on || el === zone ? e.clientX : c, y0: e.clientY, x: e.clientX, y: e.clientY, r: range(), t: this.now(), moved: !on }; this.tuckPressed = true; hold(true); drag(this.stick);
     };
     const free = () => { this.stick = null; knob(0); hold(false); tk.classList.remove("brk"); };
     const tkUp = (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; free(); if (!p.moved && this.now() - p.t < 420) this.tuckTap = true; };
-    for (const el of [rail, tk]) { on(el, "contextmenu", (e) => e.preventDefault()); on(el, "pointerdown", down(el)); on(el, "pointermove", (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; p.x = e.clientX; p.y = e.clientY; drag(p); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(el, n, tkUp); }
+    for (const el of [zone, rail, tk]) { on(el, "contextmenu", (e) => e.preventDefault()); on(el, "pointerdown", down(el)); on(el, "pointermove", (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; p.x = e.clientX; p.y = e.clientY; drag(p); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(el, n, tkUp); }
     this._knob = free;
     on(tk, "click", (e) => { if (!e.detail) this.tuckPressed = true; });
   }
@@ -981,7 +980,7 @@ class SkiInput {
     if (q) {
       touch = true; const dx = q.x - q.x0, dy = q.y - q.y0;
       if (!this.air) {      // čez prelom ostane smučar miren: obrati so samo na levi in desni polovici zaslona
-        const u = clamp((Math.abs(dx) - 5) / (q.r - 7), 0, 1);
+        const u = clamp((Math.abs(dx) - 5) / (q.r * 0.86 - 5), 0, 1);
         steer -= Math.sign(dx) * (u * 0.5 + u * u * 0.5);      // blizu sredine nežno, na robu polno
         if (dy > 52 && dy > Math.abs(dx) * 0.9) brake = true;
       }
@@ -1364,11 +1363,15 @@ class SkiMode {
     this.course.gates.forEach((g, i) => { g.dye.material.opacity = i === this.race.next ? 0.95 : g.done ? 0.18 : 0.5; });
   }
 
+  _dropGates(grp) {
+    this.root.remove(grp);
+    grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); if (o.material && o.material !== this._vcMat) o.material.dispose(); });
+  }
+
   _endRace() {
     const r = this.race;
     if (!r) return;
-    this.root.remove(r.grp);
-    r.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); if (o.material && o.material !== this._vcMat) o.material.dispose(); });
+    if (r.grp) this._dropGates(r.grp);
     this.course.gates = [];
     this.race = null; this.world.skiRacing = false;
     this.free = true;
@@ -1583,14 +1586,15 @@ class SkiMode {
       if (inp.tuck) this._assist(inp);
       if (this.sar) this._sarInput(inp);
       if (this.live) this._liveInput(inp);
+      const fin = this.fin && this._finish(dt, inp);
       const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
-      for (let i = 0; i < steps && this.state === "run"; i++) { this._physics(h, inp); inp.jumpPressed = false; inp.pop = 0; }
+      for (let i = 0; i < steps && this.state === "run" && !fin; i++) { this._physics(h, inp); inp.jumpPressed = false; inp.pop = 0; }
       this.time += dt;
       if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 1; }
       this.history.push([this.pos.x, this.pos.y, this.pos.z, this.yaw, this.lean, this.vel.x, this.vel.y, this.vel.z]);
       if (this.history.length > 420) this.history.splice(0, 60);
-      if (this.state === "run") { this._windPush(dt); this._checkCourse(dt); }
-      if (this.state === "run") this._offPiste(dt);
+      if (this.state === "run" && !this.fin) { this._windPush(dt); this._checkCourse(dt); }
+      if (this.state === "run" && !this.fin) this._offPiste(dt);
     } else if (this.state === "crash") {
       this._crashUpdate(dt);
       this.time += dt;
@@ -1610,7 +1614,7 @@ class SkiMode {
     { const N = this.world.night || 0, nr = this.live ? 65 : 0; if (this._bib !== nr) { this._bib = nr; this.skier.race(nr); } if (this.envT) this.skier.env(this.envT, lerp(0.62, 0.05, N)); if (this.race && this.race.gm) { this.race.gm.tick(dt); this.race.gm.t.uE.value = lerp(1, 0.3, N); } this.snowFx.material.uniforms.uBright.value = lerp(1.16, 0.4, N); }
     this.snowFx.update(dt, 0.4, 0.2);
     if (this.state === "eat") this._eatPose(); this.skier.flesh();
-    if (this.state === "eat") { this._eatCam(dt); } else if (this.state === "rescue") this._rescueCam(dt); else this._updateCamera(dt);
+    if (this.state === "eat") { this._eatCam(dt); } else if (this.state === "rescue") this._rescueCam(dt); else { this._updateCamera(dt); if (this.fin) this._finCam(dt); }
     this.air.update(this.world.camera, this.vel, this.state === "run" ? 0.85 * clamp((this.vel.length() - 4) / 11, 0, 1) : 0);
     this.rush.update(this, dt);
     this._updateHud(dt);
@@ -1732,7 +1736,7 @@ class SkiMode {
       const kick0 = this._kickerHeight(ox, oz);
       pos.x += vel.x * dt; pos.z += vel.z * dt;
       const gyN = this._groundY(pos.x, pos.z), kick1 = this._kickerHeight(pos.x, pos.z);
-      const absorb = inp.jump ? 1.5 : inp.tuck ? 6 : 9.5;
+      const calm = !!this.live || inp.tuck, absorb = inp.jump ? 1.5 : this.live ? 17 : inp.tuck ? 11 : 9.5;
       if (kick0 > 1 && kick1 === 0 && speed > 3) {
         pos.y += vel.y * dt;
         this._wasOnKicker = true;
@@ -1740,6 +1744,8 @@ class SkiMode {
       } else if (kick1 === 0 && kick0 === 0 && aV < -(G + absorb) && speed > 7) {
         pos.y += vel.y * dt + 0.01;
         this._wasOnKicker = false;
+        // prelom v smuku: smučar ga "pogoltne" s koleni in se drži blizu snega
+        if (calm && !inp.jump) { const h = Math.hypot(vel.x, vel.z) || 1, L = clamp(h * 0.62, 7, 18), w = ((this.gy(pos.x + (vel.x / h) * L, pos.z + (vel.z / h) * L) - pos.y) / L) * h + 0.5 * G * (L / h); if (vel.y > w) vel.y = lerp(vel.y, w, 0.85); }
         this._takeoff(false);
       } else pos.y = gyN;
 
@@ -1780,6 +1786,7 @@ class SkiMode {
       const flipIn = inp.tuck ? 1 : inp.brake ? -1 : Math.abs(inp.vert) > 0.4 ? -Math.sign(inp.vert) : 0;
       if (!this._armSpin && Math.abs(inp.steer) < 0.3) this._armSpin = true;
       if (!this._armFlip && flipIn === 0) this._armFlip = true;
+      if (this.live) this._armSpin = this._armFlip = false;      // na tekmi v zraku ni obratov
       const si = this._armSpin && Math.abs(inp.steer) >= 0.3 ? inp.steer : 0, fi = this._armFlip ? flipIn : 0;
       const tuckBoost = inp.jump ? 1.18 : 1;
       if (si) this.spinV = lerp(this.spinV, si * 7.4 * tuckBoost, 1 - Math.exp(-dt * 6));
@@ -1834,14 +1841,15 @@ class SkiMode {
     const rf = ((this.flip % TAU) + TAU) % TAU;
     const flipRes = Math.min(rf, TAU - rf);
     let switchLand = false;
-    let ok = impact < SKI.crashImpactMs;
+    const lim = this.live ? SKI.crashImpactMs * 1.6 : SKI.crashImpactMs;
+    let ok = impact < lim;
     if (ok && dist0 > 0.95) {
       if (distPi < 0.75 && spinAbs > 2) switchLand = true;
       else ok = false;
     }
     if (ok && flipRes > 0.85) ok = false;
     if (!ok) {
-      this._crash(impact >= SKI.crashImpactMs ? "impact" : "rotation");
+      this._crash(impact >= lim ? "impact" : "rotation");
       return;
     }
     // odstrani normalno komponento, izguba ob udarcu
@@ -2286,6 +2294,7 @@ class SkiMode {
       const s = A.s, pl = this._plantSide === s ? Math.sin(this._plantT * Math.PI) : 0;
       let ax = -0.75 - c * 0.35 - pl * 0.55 - push * 0.85, az = s * (0.42 + Math.abs(L) * 0.28 + air * 0.75), ex = -0.75 + pl * 0.35 + push * 0.45;
       ax = lerp(ax, -1.35, this.tuckK); az = lerp(az, -s * 0.12, this.tuckK); ex = lerp(ex, -1.35, this.tuckK);
+      if (this.fin && this.fin.up > 0.01) { const u = this.fin.up; ax = lerp(ax, -2.75 + Math.sin(this.fin.t * 7 + s) * 0.14, u); az = lerp(az, s * 0.42, u); ex = lerp(ex, -0.25, u); }
       if (gk > 0.01) { const g1 = s > 0; ax = lerp(ax, g1 ? -0.35 : -0.6, gk); az = lerp(az, g1 ? s * 0.15 : s * 1.7, gk); ex = lerp(ex, g1 ? -0.1 : -0.3, gk); }
       if (this.state === "crash") { ax += Math.sin(this.crashAng * 1.7 + s) * 0.9; az += s * 0.8; }
       A.shoulder.rotation.set(lerp(A.shoulder.rotation.x, ax, ease(14)), 0, lerp(A.shoulder.rotation.z, az, ease(14)));
