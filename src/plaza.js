@@ -30,6 +30,7 @@ Object.assign(World3D.prototype, {
       const t = signTex(text, bg, fg, 512, Math.round(512 * h / w)), mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.12 });
       const [x, z] = plzAt(lx, lz), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, Y(x, z) + ly, z); m.rotation.y = PLZ.rot + ry; G.add(m); pl.own.push(t, mat, m.geometry); pl.lights.push(mat); return m;
     };
+    const fakes = [], spot = (pl.spot = { barrel: [], table: [], fire: [] }), real = (k, lx, lz, ry, sx, sy, sz, dy = 0) => { const [x, z] = plzAt(lx, lz); spot[k].push(new THREE.Matrix4().makeRotationY(PLZ.rot + ry).multiply(new THREE.Matrix4().makeScale(sx, sy, sz)).setPosition(x, Y(x, z) + dy, z)); };
     const stand = (lx, lz, r = 1) => pl.spots.push([lx, lz, r]);
     const obs = (lx, lz, r) => { const [x, z] = plzAt(lx, lz); pl.obs.push({ x, z, r }); };
     const WOOD = 0x8a5a34, WOOD2 = 0xb98a55, SNOW = 0xf4f7fb, DARK = 0x2a2320;
@@ -55,8 +56,8 @@ Object.assign(World3D.prototype, {
     parts.push(mergeGeos(fence));
 
     // sodi, mize, ležalniki (plaža!)
-    const barrel = () => [PM(15, shell([[0, 0.72, 0.72], [0.2, 0.84, 0.84], [0.52, 0.9, 0.9], [0.84, 0.84, 0.84], [1.05, 0.74, 0.74]], 0x8a5a38, 15, { n: 18, e: 1 })), ...[0.16, 0.36, 0.7, 0.9].map((y) => PM(8, P(Cyl(0.44 - Math.abs(y - 0.52) * 0.09, 0.44 - Math.abs(y - 0.52) * 0.09, 0.05, 18), 0x4a4f56, 0, y, 0))), P(Cyl(0.62, 0.62, 0.07, 14), WOOD2, 0, 1.08, 0), P(Cyl(0.05, 0.05, 0.16, 6), 0xf2c14a, 0.2, 1.2, 0.1), P(Cyl(0.05, 0.05, 0.16, 6), 0xb02a37, -0.2, 1.2, -0.05)];
-    const picnic = () => [P(Box(2.2, 0.08, 0.8), WOOD2, 0, 0.8, 0), P(Box(2.2, 0.07, 0.32), WOOD2, 0, 0.46, 0.78), P(Box(2.2, 0.07, 0.32), WOOD2, 0, 0.46, -0.78), P(Box(0.1, 0.8, 1.7), WOOD, 0.8, 0.4, 0), P(Box(0.1, 0.8, 1.7), WOOD, -0.8, 0.4, 0), P(Cyl(0.06, 0.05, 0.18, 6), 0xf2c14a, 0.4, 0.92, 0.1), P(Cyl(0.06, 0.05, 0.18, 6), 0xf2c14a, -0.5, 0.92, -0.1), P(Cyl(0.16, 0.16, 0.04, 10), 0xffffff, 0, 0.86, 0.12)];
+    const barrel = () => [PM(15, shell([[0, 0.72, 0.72], [0.2, 0.84, 0.84], [0.52, 0.9, 0.9], [0.84, 0.84, 0.84], [1.05, 0.74, 0.74]], 0x8a5a38, 15, { n: 18, e: 1 })), ...[0.16, 0.36, 0.7, 0.9].map((y) => PM(8, P(Cyl(0.44 - Math.abs(y - 0.52) * 0.09, 0.44 - Math.abs(y - 0.52) * 0.09, 0.05, 18), 0x4a4f56, 0, y, 0)))], barrelTop = () => [P(Cyl(0.62, 0.62, 0.07, 14), WOOD2, 0, 1.08, 0), P(Cyl(0.05, 0.05, 0.16, 6), 0xf2c14a, 0.2, 1.2, 0.1), P(Cyl(0.05, 0.05, 0.16, 6), 0xb02a37, -0.2, 1.2, -0.05)];
+    const picnic = () => [P(Box(2.2, 0.08, 0.8), WOOD2, 0, 0.8, 0), P(Box(2.2, 0.07, 0.32), WOOD2, 0, 0.46, 0.78), P(Box(2.2, 0.07, 0.32), WOOD2, 0, 0.46, -0.78), P(Box(0.1, 0.8, 1.7), WOOD, 0.8, 0.4, 0), P(Box(0.1, 0.8, 1.7), WOOD, -0.8, 0.4, 0)], cups = () => [P(Cyl(0.06, 0.05, 0.18, 6), 0xf2c14a, 0.4, 0.92, 0.1), P(Cyl(0.06, 0.05, 0.18, 6), 0xf2c14a, -0.5, 0.92, -0.1), P(Cyl(0.16, 0.16, 0.04, 10), 0xffffff, 0, 0.86, 0.12)];
     const lounger = (c) => {      // leseni okvir in napeto platno
       const F = new Flesh(1), L2 = [[0.72, 0.42], [0.45, 0.33], [0.1, 0.27], [-0.2, 0.3], [-0.42, 0.44], [-0.62, 0.72], [-0.84, 1.08]], P2 = [], N2 = []; for (const s of [1, -1]) L2.forEach(([z, y], i) => { const a = L2[Math.max(0, i - 1)], b = L2[Math.min(L2.length - 1, i + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy); for (const x of s > 0 ? [-0.29, -0.06, 0.06, 0.29] : [0.29, 0.06, -0.06, -0.29]) { P2.push([x, y - (0.29 - Math.abs(x)) * 0.06, z]); N2.push([0, (-dz / l) * s, (dy / l) * s]); } });
       F.grid(P2.slice(0, 28), N2.slice(0, 28), 7, 3, c); F.grid(P2.slice(28), N2.slice(28), 7, 3, c); const g = [PM(13, F.geo())];
@@ -65,7 +66,7 @@ Object.assign(World3D.prototype, {
       const canopy = (R0, y0, h, hex, mt, drop) => { const F = new Flesh(1), n = 32, rows = [0.02, 0.3, 0.6, 0.85, 1]; for (const sd of [1, -1]) { const P2 = [], N2 = []; [...rows, ...(drop ? [1.001, 1.002] : [])].forEach((q, i) => { for (let j = 0; j <= n; j++) { const a = (j / n) * 6.2832 * sd, f = Math.abs(Math.cos(a * 4)), rr = R0 * Math.min(q, 1) * (1 - 0.07 * (1 - f) * q), y = y0 + h * (1 - Math.pow(Math.min(q, 1), 1.25)) - (1 - f) * 0.06 * q - (i === rows.length ? 0.1 : i > rows.length ? 0.19 + 0.02 * Math.sin(a * 16) : 0); P2.push([Math.cos(a) * rr, y, Math.sin(a) * rr]); const v = i >= rows.length; N2.push([Math.cos(a) * (v ? 1 : 0.42) * sd, (v ? 0 : 0.9) * sd, Math.sin(a) * (v ? 1 : 0.42) * sd]); } }); F.grid(P2, N2, P2.length / (n + 1), n, hex); } return PM(mt, F.geo()); };
       const g = [PM(7, P(Cyl(0.035, 0.04, 3.1, 10), WOOD2, 0, 1.55, 0)), PM(12, P(Cyl(0.36, 0.42, 0.14, 16), 0x9a9c98, 0, 0.07, 0)), canopy(1.95, 2.4, 0.72, c, 13, true), canopy(1.35, 2.72, 0.46, SNOW, 4, false), P(Sph(0.06, 8, 6), WOOD2, 0, 3.16, 0)];
       for (let i = 0; i < 8; i++) { const a = i * 0.7854; g.push(pipe([[Math.cos(a) * 0.06, 2.35, Math.sin(a) * 0.06], [Math.cos(a) * 1.0, 2.72, Math.sin(a) * 1.0]], 0.012, WOOD2, 5, 7)); } return g; };
-    for (const [x, z] of [[-7, -27], [-2, -30], [5, -28], [8.6, -21], [-8.8, -17], [9, -13], [-7.5, -9], [0, -8]].slice(0, level > 1 ? 8 : 6)) { put(barrel(), x, z); for (let k = 0; k < 4; k++) stand(x + Math.cos(k * 1.6 + x) * 1.05, z + Math.sin(k * 1.6 + x) * 1.05, 0.7); }
+    for (const [x, z] of [[-7, -27], [-2, -30], [5, -28], [8.6, -21], [-8.8, -17], [9, -13], [-7.5, -9], [0, -8]].slice(0, level > 1 ? 8 : 6)) { put(barrel(), x, z, 0, 0, fakes); put(barrelTop(), x, z); real("barrel", x, z, x, 1.12, 1.2, 1.12); for (let k = 0; k < 4; k++) stand(x + Math.cos(k * 1.6 + x) * 1.05, z + Math.sin(k * 1.6 + x) * 1.05, 0.7); }
     const cols = [0xc8232f, 0xe9e4da, 0xc8232f, 0xe9e4da, 0x2f3b46];
     // lesena ploščad pod šankom in mizami
     for (let lz = -37; lz < (level > 1 ? 16 : -4); lz += 0.98) { const wd = 11.6 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(lz) / PLZ.L, 3.2)), 0.31), xs = [-wd, level > 1 && lz > -6 ? 5.4 : wd], a = plzAt(xs[0], lz), b = plzAt(xs[1], lz), N = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.9)), hx = [0x9b7a55, 0xa7855e, 0x8f6f4c][Math.abs(Math.round(lz * 7)) % 3]; for (let i = 0; i < N; i++) { const p = [lerp(a[0], b[0], i / N), lerp(a[1], b[1], i / N)], q = [lerp(a[0], b[0], (i + 1) / N), lerp(a[1], b[1], (i + 1) / N)], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], y0 = Y(...p), y1 = Y(...q), lift = Math.max(0, Y(...m) - (y0 + y1) / 2), l = Math.hypot(q[0] - p[0], q[1] - p[1]); parts.push(P(Box(l + 0.02, 0.22, 0.965), hx, m[0], (y0 + y1) / 2 + lift + 0.06, m[1], 0, PLZ.rot, Math.atan2(y1 - y0, l))); } }
@@ -92,7 +93,7 @@ Object.assign(World3D.prototype, {
     if (level > 1) {
       hut(-9.8, -1, Math.PI / 2, 0x9c3b2e, "BURGERJI & KLOBASE", "#9c2f22", "#fff4dc");
       hut(-9.8, 6.4, Math.PI / 2, 0x2f5d50, "KUHANO VINO · ČAJ", "#234a3f", "#ffe9b8");
-      for (const [x, z] of [[-3, 0], [1.2, 3], [-3, 6], [1.2, 9], [-3, 12]]) { put(picnic(), x, z, rng() * 0.3 - 0.15); if (level > 2 || x < 0) put(parasol(0xf3e8c8), x + 1.5, z + 1.2); for (let k = 0; k < 6; k++) stand(x - 0.8 + (k % 3) * 0.8, z + (k < 3 ? 0.8 : -0.8), k < 3 ? -2 : -1); }
+      for (const [x, z] of [[-3, 0], [1.2, 3], [-3, 6], [1.2, 9], [-3, 12]]) { { const ry = rng() * 0.3 - 0.15; put(picnic(), x, z, ry, 0, fakes); put(cups(), x, z, ry); real("table", x, z, ry + Math.PI / 2, 0.86, 1.08, 0.86); } if (level > 2 || x < 0) put(parasol(0xf3e8c8), x + 1.5, z + 1.2); for (let k = 0; k < 6; k++) stand(x - 0.8 + (k % 3) * 0.8, z + (k < 3 ? 0.8 : -0.8), k < 3 ? -2 : -1); }
     }
     // stopnja 3: DJ oder, plesišče, lučke
     if (level > 2) {
@@ -122,13 +123,13 @@ Object.assign(World3D.prototype, {
       parts.push(mergeGeos([P(new THREE.SphereGeometry(4.2, 18, 9, 0, 6.283, 0, 1.571), 0xeaf3fb, x, Y(x, z) - 0.2, z), P(Cyl(1.5, 1.5, 3, 12), 0xdfeaf5, x + 3.6, Y(x, z) + 0.3, z + 1.2, 0, -0.33, Math.PI / 2)]));
       obs(-19.5, 20, 4.4);
       const tx = signTex("IGLU BAR", "#1c5f9c", "#ffffff"), mt = new THREE.MeshStandardMaterial({ map: tx, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: 0.15 }), sm = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.75), mt); sm.position.set(x + 5.0, Y(x, z) + 2.5, z + 1.7); sm.rotation.y = PLZ.rot + Math.PI / 2; G.add(sm); pl.own.push(tx, mt, sm.geometry); pl.lights.push(mt);
-      put([P(Cyl(1.3, 1.5, 0.6, 14), 0x6d6a66, 0, 0.3, 0), P(Cyl(1.1, 1.1, 0.1, 14), 0x1b1512, 0, 0.6, 0), P(Box(1.4, 0.2, 0.2), WOOD, 0, 0.75, 0, 0, 0.6, 0.1), P(Box(1.4, 0.2, 0.2), WOOD, 0, 0.8, 0, 0, -0.7, -0.1)], 4.5, 14);
+      put([P(Cyl(1.3, 1.5, 0.4, 14), 0x6d6a66, 0, 0.2, 0)], 4.5, 14, 0, 0, fakes); real("fire", 4.5, 14, 0, 1.75, 1.35, 1.75, 0.24); put([P(Cyl(0.95, 0.95, 0.05, 18), 0x1a1614, 0, 0.42, 0), P(Box(1.4, 0.2, 0.2), WOOD, 0, 0.5, 0, 0, 0.6, 0.1), P(Box(1.4, 0.2, 0.2), WOOD, 0, 0.6, 0, 0, -0.7, -0.1)], 4.5, 14);
       {   // ogenj: plameni na prekrižanih ploskvah
         const [fx, fz] = plzAt(4.5, 14), fg = [0].map((a) => new THREE.PlaneGeometry(1.9, 1.9).translate(0, 0.95, 0).rotateY(a)), P0 = [], U0 = []; for (const g of fg) { const n = g.toNonIndexed(); P0.push(...n.attributes.position.array); U0.push(...n.attributes.uv.array); g.dispose(); n.dispose(); }
         const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(P0, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(U0, 2)), mt = pl.fire = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 } },
           vertexShader: "varying vec2 v; varying float s; void main(){ v = uv; s = 0.0; vec4 p = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0); p.x += position.x; p.z += 0.35; gl_Position = projectionMatrix * p; }",
           fragmentShader: "varying vec2 v; varying float s; uniform float t; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); } void main(){ vec2 p = v; p.x += (n(vec2(p.x * 3.0, p.y * 2.6 - t * 2.4)) - 0.5) * 0.5 * p.y; float x = abs(p.x - 0.5) * 2.0, m = n(vec2(p.x * 5.0, p.y * 3.2 - t * 3.0)) * 0.6 + n(vec2(p.x * 11.0, p.y * 7.0 - t * 5.0)) * 0.4, f = (1.0 - p.y) * 1.25 - x * 1.35 - (1.0 - m) * 0.62 * (0.35 + p.y); f = clamp(f * 2.2, 0.0, 1.0) * smoothstep(0.0, 0.06, p.y); vec3 c = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.72, 0.22), smoothstep(0.25, 0.95, f)); gl_FragColor = vec4(c * 0.95, f * 0.72); }" }), me = new THREE.Mesh(g, mt);
-        me.position.set(fx, Y(fx, fz) + 0.62, fz); G.add(me); pl.own.push(g, mt);
+        me.position.set(fx, Y(fx, fz) + 0.46, fz); G.add(me); pl.own.push(g, mt);
       } obs(4.5, 14, 1.6);
       for (let k = 0; k < 10; k++) stand(4.5 + Math.cos(k * 0.63) * 2.4, 14 + Math.sin(k * 0.63) * 2.4, 0.6);
       for (let i = 0; i < 6; i++) put([P(Cyl(0.05, 0.07, 6.5, 6), 0xd7dde5, 0, 3.2, 0), PM(13, P(Box(0.04, 3, 1.1), cols[i % 5], 0, 4.8, 0.6))], i % 2 ? 14.5 : -14.5, -30 + i * 11);
@@ -156,6 +157,7 @@ Object.assign(World3D.prototype, {
     }
     const body = new THREE.Mesh(mergeGeos(parts), this.mats.house); body.castShadow = hot; body.receiveShadow = true;
     body.userData.pick = { type: "plaza", id: "plaza" }; G.add(body); pl.own.push(body.geometry); this.pickables.push(body); pl.body = body;
+    if (fakes.length) { const f = pl.fake = new THREE.Mesh(mergeGeos(fakes), this.mats.house); f.castShadow = hot; f.receiveShadow = true; G.add(f); pl.own.push(f.geometry); }
     if (glow.length) { const g = new THREE.Mesh(mergeGeos(glow), pl.gm = new THREE.MeshBasicMaterial({ color: 0xffd890 })); G.add(g); pl.own.push(g.geometry, pl.gm); }
     if (wire.length) { const g = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(wire, 3)), mt = new THREE.LineBasicMaterial({ color: 0x20242a }); G.add(new THREE.LineSegments(g, mt)); pl.own.push(g, mt); }
 
@@ -171,14 +173,14 @@ Object.assign(World3D.prototype, {
       const face = r === 2 ? 0 : r < 0 ? (lx > 5 ? Math.PI / 2 : r < -1 ? Math.PI : 0) : rng() * 6.283;
       return { x, z, y: Y(x, z), a: PLZ.rot + face, dance: r === 2 ? 1 : r < 0 ? 0 : 0.35, sit: r < 0, pose: r < 0 ? 3 : r === 2 ? (i % 5 < 3 ? 2 : i % 2) : i % 7 === 0 ? 2 : i % 2, ph: rng() * 6.283, h: 0.94 + rng() * 0.14 };
     });
-    for (const m of pl.sets.flatMap((q) => [q.b, q.h])) { m.frustumCulled = false; m.castShadow = hot; m.count = 0; G.add(m); }
+    for (const m of pl.sets.flatMap((q) => [q.b, q.h])) { m.boundingSphere = new THREE.Sphere(new THREE.Vector3(PLZ.x, Y(PLZ.x, PLZ.z), PLZ.z), 85); m.castShadow = hot; m.count = 0; G.add(m); }
     this.root.add(G);
   },
 
   _killPlaza() {
     const p = this.plaza; if (!p) return;
     this.root.remove(p.group); this.pickables = this.pickables.filter((o) => o !== p.body);
-    for (const o of p.own) o.dispose(); for (const q of p.sets) { q.b.dispose(); q.h.dispose(); } this.plaza = null;
+    for (const o of p.own) o.dispose(); for (const m of p.real || []) m.dispose(); for (const q of p.sets) { q.b.dispose(); q.h.dispose(); } this.plaza = null;
   },
 
   /** Zabava čez dan: kosilo, nato vrhunec 14.30–17.30 */

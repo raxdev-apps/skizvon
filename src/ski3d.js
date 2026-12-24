@@ -416,6 +416,7 @@ class SnowPatch {
     this.fineU = { uFH: { value: this.fH }, uFG: { value: this.fG }, uFO: { value: new THREE.Vector4(0, 0, 1, this.n) }, uFS: { value: this.d.sizeM } };
     const m = this.fine = new THREE.Mesh(g, this._material(tracks, true));
     m.frustumCulled = false; m.receiveShadow = true; m.visible = false; m.renderOrder = 1;
+    this.fineIx = [g.index, null]; this.fineN = n;
     this.group.add(m);
   }
 
@@ -428,10 +429,15 @@ class SnowPatch {
   }
 
   _fineMove(x, z, ax, az) {
+    this.lite = !!(this.world ? this.world._lite : SnowPatch.lite);
     if (!this.fine || this.cur < 0) return;
     const c = this.fineSt * 2, o = this.fineU.uFO.value, H = this.fineHalf, lim = (o.w - 1) * o.z;
     let fx = Math.round((x + ax * H * 0.28) / c) * c, fz = Math.round((z + az * H * 0.28) / c) * c;
     fx = clamp(fx, o.x + H + 0.1, o.x + lim - H - 0.1); fz = clamp(fz, o.y + H + 0.1, o.y + lim - H - 0.1);
+    const L = this.lite ? 1 : 0; if (this.fine.geometry.index !== this.fineIx[L]) {      // lahki način: 25 cm mreža, senčenje še vedno iz teksture sledi
+      if (L && !this.fineIx[1]) { const n = this.fineN, q = []; for (let j = 0; j < n - 1; j += 2) for (let i = 0; i < n - 1; i += 2) { const I = Math.min(i + 2, n - 1), J = Math.min(j + 2, n - 1), a = j * n + i, b = j * n + I, d = J * n + i, e = J * n + I; q.push(a, d, b, b, d, e); } this.fineIx[1] = new THREE.BufferAttribute(new Uint32Array(q), 1); }
+      this.fine.geometry.setIndex(this.fineIx[L]);
+    }
     this.fine.position.set(fx, 0, fz); this.fine.visible = true; this.fine.updateMatrixWorld();
     this.uCutF.value.set(fx - H + 0.02, fz - H + 0.02, fx + H - 0.02, fz + H - 0.02);
   }
@@ -1423,6 +1429,7 @@ class SkiMode {
     for (const s of w.houseObs || []) add(s.x, s.z, s.r, "building");
     for (const p of w.pistes.values()) if (p.gear) for (const s of p.gear.obs) add(s.x, s.z, s.r, "net");
     for (const p of w.pistes.values()) if (p.guns) for (const s of p.guns.pos) add(s.x, s.z, 0.7, "tower");
+    for (const s of w.rocks || []) if (s.s > 0.6) add(s.x, s.z, s.r, "rock");
     if (w.plaza) for (const s of w.plaza.obs) add(s.x, s.z, s.r, "building");
     if (w.church) add(w.church.position.x, w.church.position.z, 9, "building");
     this._obstacleGrid = { grid, cell };

@@ -1106,16 +1106,23 @@ class World3D {
   }
 
   /** Pravi materiali se naložijo v ozadju; dotlej so gladke barve */
-  loadMaterials(done) { if (this.renderer) loadSky(); if (this.renderer) loadMats(this.q.trees, () => { this.realSnow = MATS.snow; if (done) done(MATS.snow); }); }
+  loadMaterials(done) { if (this.renderer) loadSky(); if (this.renderer) loadMats(this.q.trees, () => { this.realSnow = MATS.snow; if (done) done(MATS.snow); }); if (this.renderer) loadProps(() => this._propsReady()); }
 
   /** Naprava si zapomni, kaj zmore gladko: naslednja tekma tako začne brez zatikanja. Po treh dneh poskusi znova v polni ločljivosti. */
   _saveGfx() {
-    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, t: Date.now() })); } catch (e) { /* brez shrambe */ }
+    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, li: !!this._lite, v: 2, t: Date.now() })); } catch (e) { /* brez shrambe */ }
+  }
+  /** Lahki način: enaka slika od blizu, redkejše gore in gozd v daljavi ter manjša karta senc */
+  setLite(on) {
+    if (!!this._lite === !!on) return; this._lite = !!on; if (typeof SnowPatch !== "undefined") SnowPatch.lite = !!on; this._panorama();
+    const s = this.sun && this.sun.shadow, z = on ? Math.min(1024, this.q.shadowMap || 1024) : this.q.shadowMap || 1024; if (s && s.mapSize.x !== z) { s.mapSize.set(z, z); if (s.map) { s.map.dispose(); s.map = null; } }
+    this._trN = 0;
   }
   restoreGfx() {
     let g = null; try { g = JSON.parse(localStorage.getItem("skiresort1.gfx") || "null"); } catch (e) { /* */ }
-    if (!this.renderer || !g || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
-    this.renderer.setPixelRatio(clamp(g.pr, 0.72, this.renderer.getPixelRatio()));
+    if (!this.renderer || !g || g.v !== 2 || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
+    this.renderer.setPixelRatio(clamp(g.pr < 1 ? g.pr + 0.14 : g.pr, 0.72, this.renderer.getPixelRatio()));      // morda je bila naprava zadnjič le obremenjena: poskusi stopnjo više
+    if (g.li) this.setLite(true);
     if (g.ao === false || (g.ao === undefined && g.pr < 1)) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
     if (!g.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
     if (!g.bl && this.bloomPass) this.bloomPass.enabled = false;
@@ -1179,7 +1186,7 @@ class World3D {
     await this._buildTrees();
     report(0.75, "loader.world");
     this._buildVillage();
-    this._buildPanorama();
+    this._buildPanorama(); this._rockSpots(); this._rockM = null; if (PROPS.geo) this._propsReady();
     this._buildRoad();
     this._buildLake();
     this._buildNightMap(); this._buildGlow();
@@ -1334,8 +1341,8 @@ class World3D {
         for (let j = j0; j < j1; j++) { const a = (j * (nx - 1) + i0) * 6, n = (i1 - i0) * 6; ix.set(idx.subarray(a, a + n), q); q += n; }
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bb.expandByPoint(_v1.fromArray(pos, (j * nx + i) * 3));
         // redkejša mreža za daljavo; ob robu ostanejo vse točke, da med ploščicami ni razpok
-        const lo = []; for (let j = j0; j < j1; j += 2) for (let i = i0; i < i1; i += 2) { const I = Math.min(i + 2, i1), J = Math.min(j + 2, j1), v = (x, z) => z * nx + x, L = []; L.push(v(i, j)); if (i === i0) for (let z = j + 1; z < J; z++) L.push(v(i, z)); L.push(v(i, J)); if (J === j1) for (let x = i + 1; x < I; x++) L.push(v(x, J)); L.push(v(I, J)); if (I === i1) for (let z = J - 1; z > j; z--) L.push(v(I, z)); L.push(v(I, j)); if (j === j0) for (let x = I - 1; x > i; x--) L.push(v(x, j)); if (L.length === 4) lo.push(L[0], L[1], L[3], L[3], L[1], L[2]); else if (I === i + 2 && J === j + 2) { const c = v(i + 1, j + 1); for (let k = 0; k < L.length; k++) lo.push(c, L[k], L[(k + 1) % L.length]); } else for (let z = j; z < J; z++) for (let x = i; x < I; x++) { const a = v(x, z), b = a + 1, c = a + nx, e = c + 1; lo.push(a, c, b, b, c, e); } }
-        const tg = new THREE.BufferGeometry(); tg.attributes = g.attributes; tg.setIndex(new THREE.BufferAttribute(ix, 1)); tg.boundingBox = bb; tg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); tg.boundingSphere.radius += 40; const m = new THREE.Mesh(tg, mat); m.receiveShadow = true; m.name = "terrain-tile"; m.matrixAutoUpdate = false; tiles.push(m); this.root.add(m); m.userData.ix = [tg.index, new THREE.BufferAttribute(new Uint32Array(lo), 1)];
+        const thin = (S) => { const lo = []; for (let j = j0; j < j1; j += S) for (let i = i0; i < i1; i += S) { const I = Math.min(i + S, i1), J = Math.min(j + S, j1), v = (x, z) => z * nx + x, L = []; L.push(v(i, j)); if (i === i0) for (let z = j + 1; z < J; z++) L.push(v(i, z)); L.push(v(i, J)); if (J === j1) for (let x = i + 1; x < I; x++) L.push(v(x, J)); L.push(v(I, J)); if (I === i1) for (let z = J - 1; z > j; z--) L.push(v(I, z)); L.push(v(I, j)); if (j === j0) for (let x = I - 1; x > i; x--) L.push(v(x, j)); if (L.length === 4) lo.push(L[0], L[1], L[3], L[3], L[1], L[2]); else if (I === i + S && J === j + S) { const c = v(i + (S >> 1), j + (S >> 1)); for (let k = 0; k < L.length; k++) lo.push(c, L[k], L[(k + 1) % L.length]); } else for (let z = j; z < J; z++) for (let x = i; x < I; x++) { const a = v(x, z), b = a + 1, c = a + nx, e = c + 1; lo.push(a, c, b, b, c, e); } } return lo; }; const lo = thin(2), lo4 = thin(4);
+        const tg = new THREE.BufferGeometry(); tg.attributes = g.attributes; tg.setIndex(new THREE.BufferAttribute(ix, 1)); tg.boundingBox = bb; tg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); tg.boundingSphere.radius += 40; const m = new THREE.Mesh(tg, mat); m.receiveShadow = true; m.name = "terrain-tile"; m.matrixAutoUpdate = false; tiles.push(m); this.root.add(m); m.userData.ix = [tg.index, new THREE.BufferAttribute(new Uint32Array(lo), 1), new THREE.BufferAttribute(new Uint32Array(lo4), 1)];
       }
       this.terrainTiles = tiles;
       let cast = false; Object.defineProperty(mesh, "castShadow", { get: () => cast, set: (v) => { cast = v; for (const m of tiles) m.castShadow = v; } });
@@ -1501,9 +1508,10 @@ class World3D {
     const { geo: fg, mat: farMat, dep } = this._treeCards(seed);
     for (const l of far) {
       if (!l.length) continue;
+      for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; }      // premešano: v daljavi se lahko nariše le del
       const im = new THREE.InstancedMesh(fg, farMat, l.length); _q.identity();
       l.forEach((t, n) => { _m4.compose(_v1.set(t[0], t[1], t[2]), _q, _sc.setScalar(t[3] * (t[5] ? 0.5 + t[5] * 0.5 : 1))); im.setMatrixAt(n, _m4); im.setColorAt(n, _c.setScalar(0.7 + ((n * 7919) % 100) / 300)); });
-      im.computeBoundingSphere(); im.name = "far-trees"; im.customDepthMaterial = dep; im.castShadow = this.q.shadowMap > 0; this.root.add(im); this.farTrees.push(im);
+      im.computeBoundingSphere(); im.name = "far-trees"; im.userData.n = l.length; im.customDepthMaterial = dep; im.castShadow = this.q.shadowMap > 0; this.root.add(im); this.farTrees.push(im);
     }
   }
 
@@ -1612,6 +1620,8 @@ class World3D {
     const m = this.cloudSea = new THREE.Mesh(g, mat); m.position.set(0, 760, 9000); m.renderOrder = 2; m.name = "cloud-sea"; m.visible = false; this.root.add(m);
   }
 
+  _panorama() { for (const m of this.panHi || []) m.visible = !this._lite; for (const m of this.panLo || []) m.visible = !!this._lite; }
+
   /** Resnične gore v okolici kot relief */
   _buildPanorama() {
     const d = this.d, map = d.map && d.map.raw;
@@ -1661,7 +1671,7 @@ class World3D {
         float n3 = pf(vPw.xz / 19.0 + 5.0), pd = length(vViewPosition), n4 = mix(0.5, pn(vPw.xz / 6.5) * .6 + pn(vPw.xz / 3.1 + 4.) * .4, 1.0 - smoothstep(2500.0, 7000.0, pd));
         float fo = (1.0 - smoothstep(1380.0, 1640.0, vPw.y + (n1 - .5) * 420.0)) * smoothstep(.3, .62, n1 * .5 + n2 * .35 + n3 * .2 + st * .5) * (.55 + n3 * .75) * smoothstep(360.0, 520.0, vPw.y + n2 * 90.0);
         float ro = smoothstep(.13, .3, st + (n2 - .5) * .3 + (n3 - .5) * .14) * smoothstep(1350.0, 1750.0, vPw.y);
-        float gul = smoothstep(.42, .62, pf(vec2(vPw.x + vPw.z, vPw.y * .7) / vec2(150.0, 420.0)));
+        float gul = ro > 0.004 ? smoothstep(.42, .62, pf(vec2(vPw.x + vPw.z, vPw.y * .7) / vec2(150.0, 420.0))) : 0.0;
         vec3 pc = mix(vec3(.80, .86, .95), vec3(.90, .93, .97), n1);
         vec3 fC = mix(vec3(.022, .045, .042), vec3(.085, .12, .125), n2 * .55 + n4 * .5); fC = mix(fC, vec3(.62, .69, .78), smoothstep(.56, .80, n4 * .62 + n3 * .28 + (vPw.y - 900.0) * .00026) * .62);      // zasnežene krošnje
         pc = mix(pc, fC, fo * .95);
@@ -1669,11 +1679,12 @@ class World3D {
         // kotlina: krpe polj, gozdički in vasi
         float lo = (1.0 - smoothstep(470.0, 620.0, vPw.y)) * (1.0 - smoothstep(.02, .07, st));
         vec2 fq = mat2(.82, .57, -.57, .82) * vPw.xz / vec2(210.0, 95.0); float fc = ph(floor(fq) + floor(n1 * 5.0));
+        if (lo > 0.004) {
         vec3 fd = mix(vec3(.80, .84, .90), mix(vec3(.42, .40, .32), vec3(.34, .40, .28), ph(floor(fq) + 9.0)), step(.52, fc) * .55);
         fd = mix(fd, vec3(.045, .07, .055), smoothstep(.55, .62, n1 * .72 + n2 * .28 + n3 * .06));
         float vil = smoothstep(.68, .8, pf(vPw.xz / 900.0 + 31.0)), hs = step(.62, ph(floor(vPw.xz / 26.0)));
         fd = mix(fd, mix(vec3(.62, .64, .68), vec3(.36, .22, .17), ph(floor(vPw.xz / 26.0) + 3.0)), vil * hs * .85);
-        pc = mix(pc, fd, lo);
+        pc = mix(pc, fd, lo); }
         diffuseColor.rgb = pc; pH = n1 * 60.0 * (1.0 - lo) + n2 * 26.0 * (1.0 - lo) + n3 * 5.0 * (fo + ro) + n4 * 2.2 * fo;`).replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), r1 = cross(sY, normal), r2 = cross(normal, sX); float dt = dot(sX, r1); vec3 gr = sign(dt) * (dFdx(pH) * r1 + dFdy(pH) * r2); normal = normalize(abs(dt) * normal - gr * 0.8); }`).replace("#include <emissivemap_fragment>", `
         if (uPN > 0.01) {
@@ -1687,7 +1698,15 @@ class World3D {
         }`);
     };
     const m = new THREE.Mesh(g, pm);
-    m.name = "panorama"; this.root.add(...cullSplit(m, (2 * R) / 8));
+    m.name = "panorama"; this.panHi = cullSplit(m, (2 * R) / 8);
+    // redkejša mreža za šibkejše naprave: 2 × 2 polji v eno, ob luknji za podrobni relief ostane gosta
+    const skip = (i, j) => { const cx = -R + (i + 0.5) * cell, cz = -R + (j + 0.5) * cell; return i >= n - 1 || j >= n - 1 || (Math.abs(cx) < d.half - cell && Math.abs(cz) < d.half - cell); }, near = (i, j) => Math.abs(-R + (i + 1) * cell) < d.half + 5 * cell && Math.abs(-R + (j + 1) * cell) < d.half + 5 * cell, lo = [];
+    for (let j = 0; j < n - 1; j += 2) for (let i = 0; i < n - 1; i += 2) {
+      if (near(i, j) || skip(i + 1, j + 1)) { for (const [p, q] of [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) if (!skip(p, q)) { const a = q * n + p; lo.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } continue; }
+      const a = j * n + i, b = a + 2, c = a + 2 * n, e = c + 2; if (near(i - 2, j) || near(i + 2, j) || near(i, j - 2) || near(i, j + 2)) { const o = a + n + 1, r = [a, a + n, c, c + 1, e, a + n + 2, b, a + 1]; for (let k = 0; k < 8; k++) lo.push(o, r[k], r[(k + 1) % 8]); } else lo.push(a, c, b, b, c, e);
+    }
+    const g2 = new THREE.BufferGeometry(); g2.attributes = g.attributes; g2.setIndex(lo); const m2 = new THREE.Mesh(g2, pm); m2.name = "panorama"; this.panLo = cullSplit(m2, (2 * R) / 8);
+    this.root.add(...this.panHi, ...this.panLo); this._panorama();
     this._buildCloudSea(R);
   }
 
@@ -1917,7 +1936,7 @@ class World3D {
     }
     this.traffic.instanceColor.needsUpdate = true;
     this.traffic.castShadow = true;
-    this.traffic.frustumCulled = false;
+    { const b = new THREE.Box3(); for (const p of this.roadPath || []) b.expandByPoint(p); if (b.isEmpty()) this.traffic.frustumCulled = false; else { this.traffic.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); this.traffic.boundingSphere.radius += 15; } }
     this.root.add(this.traffic);
   }
 
@@ -2401,7 +2420,9 @@ class World3D {
     if (count > this.q.carriersMax) { count = this.q.carriersMax; spacing = total / count; }
     else spacing = total / count;
     const carrier = this._carrierMeshes(lift.type, count, V);
-    for (const m of carrier.meshes) group.add(m);
+    const span = new THREE.Box3().setFromPoints(cablePts).getBoundingSphere(new THREE.Sphere()); span.radius += 25;      // vsa vozila so ob jeklenici: žičnica zunaj pogleda ali sence se ne riše
+    for (const m of carrier.meshes) { group.add(m); m.boundingSphere = span; m.frustumCulled = true; }
+    cable.geometry.boundingSphere = span; cable.frustumCulled = true;
     // potniki
     const seatsPer = vis.carrier === "gondola" ? 0 : T.seats;
     let riders = null;
@@ -2415,7 +2436,7 @@ class World3D {
         riderSeat.push(rr());
       }
       riders.instanceColor.needsUpdate = true;
-      riders.frustumCulled = false;
+      riders.boundingSphere = span;
       group.add(riders);
     }
 
@@ -3158,7 +3179,7 @@ class World3D {
     }
     if (cars.instanceColor) cars.instanceColor.needsUpdate = true;
     cars.castShadow = true;
-    cars.frustumCulled = false;
+    cars.boundingSphere = new THREE.Sphere(new THREE.Vector3(), size * 0.75 + 4);
     group.add(cars);
     // naključni vrstni red polnjenja
     const order = slots.map((_, i) => i);
@@ -3675,7 +3696,7 @@ class World3D {
       sc.updateProjectionMatrix();
     }
     // zaokroži na teksel (manj migetanja)
-    const texel = (this._shadowExtent * 2) / (this.q.shadowMap || 1024);
+    const texel = (this._shadowExtent * 2) / this.sun.shadow.mapSize.x;
     const tx = Math.round(target.x / texel) * texel, tz = Math.round(target.z / texel) * texel;
     this.sun.target.position.set(tx, target.y, tz);
     this.sun.position.set(tx + lightDir.x * 5000, target.y + Math.max(0.05, lightDir.y) * 5000, tz + lightDir.z * 5000);
@@ -4132,6 +4153,7 @@ class World3D {
     this.qualityName = name;
     this.q = QUALITY[name];
     if (!this.renderer) return;
+    this._lite = false; this._panorama();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.q.pixelRatio));
     this.renderer.shadowMap.enabled = this.q.shadowMap > 0 && this.opts.shadows;
     this.sun.castShadow = this.renderer.shadowMap.enabled;
@@ -4188,7 +4210,14 @@ class World3D {
     this._updateTraffic(sdt); this._nearEnd();
     this._updateSmoke(dt);
     if (this.plotMarkers) this.plotMarkers.material.opacity = 0.55 + 0.35 * Math.sin(this.time * 3);
-    if ((this._trN = (this._trN || 0) + 1) % 20 === 1) { const on = SKI_FX.on.value > 0.5, c = this.camera.position; for (const m of this.terrainTiles || []) { const b = m.geometry.boundingSphere, far = b.center.distanceTo(c) - b.radius > (on ? 420 : 1100) ? 1 : 0; if (m.geometry.index !== m.userData.ix[far]) m.geometry.setIndex(m.userData.ix[far]); } for (const m of this.trees || []) { const b = m.boundingSphere; m.visible = !on || !b || Math.hypot(b.center.x - c.x, b.center.z - c.z) < 800 + b.radius; } }      // posamezne podrobne smreke v daljavi zakrije gozdna masa
+    { const c = this.camera.position, l = this._trP || (this._trP = new THREE.Vector3(1e9, 0, 0)); if (l.distanceToSquared(c) > 900) this._trN = 0; if ((this._trN || 0) % 20 === 0) l.copy(c); }      // skok kamere: takoj osveži podrobnosti
+    if ((this._trN = (this._trN || 0) + 1) % 20 === 1) { const on = SKI_FX.on.value > 0.5, c = this.camera.position; for (const m of this.terrainTiles || []) { const b = m.geometry.boundingSphere, ds = b.center.distanceTo(c) - b.radius, far = !on ? (ds > 1100 ? 1 : 0) : ds > (this._lite ? 1000 : 2400) ? 2 : ds > (this._lite ? 260 : 420) ? 1 : 0; if (m.geometry.index !== m.userData.ix[far]) m.geometry.setIndex(m.userData.ix[far]); } for (const m of this.trees || []) { const b = m.boundingSphere; m.visible = !on || !b || Math.hypot(b.center.x - c.x, b.center.z - c.z) < 800 + b.radius; } }      // posamezne podrobne smreke v daljavi zakrije gozdna masa
+    if (this._trN % 20 === 1) {
+      this._updateProps();
+      const on = SKI_FX.on.value > 0.5, c = this.camera.position, L = this._lite;
+      for (const m of this.farTrees || []) { const b = m.boundingSphere, n = m.userData.n, e = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius; m.count = L && on ? Math.ceil(n * (e > 1500 ? 0.4 : e > 500 ? 0.6 : 1)) : n; m.castShadow = this.q.shadowMap > 0 && !(L && on); }
+      if (this.plaza && this.plaza.sets) { const far = on && Math.hypot(PLZ.x - c.x, PLZ.z - c.z) > (L ? 420 : 800); for (const q of this.plaza.sets) q.b.layers.mask = q.h.layers.mask = far ? 0 : 1; }
+    }
     // FPS (po pravi uri, da počasen telefon ne skrije težave)
     { const now = performance.now(); this._fpsAcc += Math.min(1, (now - (this._fpsLast || now)) / 1000); this._fpsLast = now; }
     this._fpsFrames++;
@@ -4201,6 +4230,7 @@ class World3D {
         if (this._slow >= (this.fps < 24 ? 1 : 2)) {
           const pr = this.renderer.getPixelRatio();
           if (this.aoPass && this.aoPass.ao) { this.aoPass.ao = false; this._noAO = true; this._saveGfx(); }
+          else if (!this._lite) { this.setLite(true); this._saveGfx(); }
           else if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
           else if (this.composer && this.q.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
           else if (pr > 1) this.renderer.setPixelRatio(1);
