@@ -123,6 +123,7 @@ function vnoise(x, z) {
 }
 const sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 
+function raceW(C, x, z) { if (!C || !C.race) return 0; const fx = (x - C.x0) / C.s, fz = (z - C.z0) / C.s, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= C.nx - 1 || j >= C.nz - 1) return 0; const u = fx - i, v = fz - j, k = j * C.nx + i, R = C.race; return (R[k] * (1 - u) + R[k + 1] * u) * (1 - v) + (R[k + C.nx] * (1 - u) + R[k + C.nx + 1] * u) * v; }
 class SkiSurface {
   constructor(d, pistes) {
     this.d = d;
@@ -212,6 +213,9 @@ class SkiSurface {
 
   /** Valovi, grbine in nametan sneg (m) */
   micro(x, z, info) {
+    const rw = raceW(this.d.core, x, z); if (rw > 0.999) return 0; if (rw > 0) return this._micro1(x, z, info) * (1 - rw); return this._micro1(x, z, info);
+  }
+  _micro1(x, z, info) {
     if (this.d.core) { const k = plzK(x, z); if (k < 1.5) return k < 1.15 ? 0 : this._micro(x, z, info) * sstep(1.15, 1.5, k); }
     return this._micro(x, z, info);
   }
@@ -1086,7 +1090,7 @@ class SkiMode {
     // gladka snežna površina nadomesti trikotniški teren za fiziko in postavitev
     const have = new Set([...w.pistes.values()].map((p) => p.data.name)), all = new Map(w.pistes);
     for (const p of w.d.pistes || []) if (!have.has(p.name) && p.diff !== "freeride") all.set(p.id, this._runRec(p.id));
-    if (w.d.raceLine) { const P = [], c = [0]; for (const q of w.d.raceLine) { if (P.length) c.push(c[c.length - 1] + Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z)); P.push(q); if (c[c.length - 1] > w.d.raceTop) break; } all.set("summit-road", { id: "summit-road", data: { name: "Zvoh" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 18, quality: 1 }); }
+    if (w.d.raceLine) { const P = [], c = [0]; for (const q of w.d.raceLine) { if (P.length) c.push(c[c.length - 1] + Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z)); P.push(q); } all.set("summit-road", { id: "summit-road", data: { name: "Zvoh" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
     this.surface = new SkiSurface(w.d, all);
     this._coarseGy = w.gy;
     this.gy = w.gy = (x, z) => this.surface.height(x, z);
@@ -1644,11 +1648,11 @@ class SkiMode {
     this._lastInput = inp;
     this.steerS = lerp(this.steerS, inp.steer, 1 - Math.exp(-dt * (Math.sign(inp.steer) !== Math.sign(this.steerS) && inp.steer ? 9.5 : Math.abs(inp.steer) > Math.abs(this.steerS) ? (this.live ? 9 : 6.8) : 8) * (1 - 0.45 * (this.tired || 0))));
     const info = this.surface.query(pos.x, pos.z, this._qi || (this._qi = {}));
-    const onRun = !!info && info.k > 0.5;
+    const race = raceW(d.core, pos.x, pos.z) > 0.5, onRun = race || (!!info && info.k > 0.5);
     const surf = onRun ? "groomed" : surfaceAt(d, pos.x, pos.z) === "ice" ? "ice" : "powder";
     this.surf = surf;
     this.surfInfo = info;
-    const quality = onRun ? clamp(info.p.quality, 0, 1) : 0, C = this.cond || SNOW.packed;
+    const quality = race ? 1 : onRun ? clamp(info.p.quality, 0, 1) : 0, C = this.cond || SNOW.packed;
     this.icy = C.ice && surf !== "ice" ? C.ice * icePatch(pos.x, pos.z) * (onRun ? 1 : 0.6) : surf === "ice" ? 1 : 0;
 
     if (this.onGround) {

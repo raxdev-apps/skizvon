@@ -3,7 +3,7 @@
    nasprotniki (pravi posnetki voženj ali računalniški tempo).
    ===================================================================== */
 const LIVE = [
-  { id: "smuk", no: 1, pf: [78,120,155,191,226,271,308,360,411,458,502,564,606,648,687,736,793,850,925], kind: "downhill", from: "Zvoh", long: true, top: true, cut: 1585, set: "sun", hour: 11, step: 70, half: 5.5, amp: 11, w: 34, gold: 90, col: "#d3222e" },
+  { id: "smuk", no: 1, pf: [83,133,176,218,265,304,353,430,478,530,579,623,678,722,770,815,858,903,953], kind: "downhill", from: "Zvoh", long: true, top: true, cut: 1585, set: "sun", hour: 11, step: 80, half: 5.8, amp: 10, w: 44, gold: 70, col: "#d3222e" },
   { id: "svsl", no: 2, pf: [77,150,201,275,335,408,468,519,583,628,676,706,746,788,818,856,883,924,968], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
   { id: "vsl", no: 3, pf: [73,117,164,195,234,268,316,353,402,473,550,606,682,724,778,814,875,920,973], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 41, col: "#1f62e0" },
   { id: "sl", no: 4, pf: [83,137,187,233,277,317,367,398,444,489,527,561,603,723,768,808,845,881,930], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 33, col: "#1f9d57" },
@@ -26,7 +26,7 @@ const SkiLive = {
     if (!this.active) { this.noPark = true; const r = this.start(); this.noPark = false; if (!r.ok) return r; }
     this._liveOff(); this._endRace(); this._hideResult(); this._sarEnd(); this.tour = null; this.at = null; this.coach = null; this._coachShow();
     const w = this.world, rec = this.liveRec(C); w.liveRace = true; w.liveClear = C.set === "sun" || C.set === "ice"; this.markers = []; this.piste = rec; this.free = false; this._conditions(true); this._resetRun(3); const q = this._pointAt(24); this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z); this.vel.set(0, 0, 0); this.progressIdx = 0; this.camAng = null;
-    this.live = { C, rec, cd: C.top && !o0.quick ? 11.4 : 3.6, show: C.top && !o0.quick, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R;
+    this.live = { C, rec, cd: C.top && !o0.quick ? 11.4 : 3.6, show: C.top && !o0.quick, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R; if (C.top && w.finishStage) { const n = rec.points.length, e = rec.points[n - 1], b = rec.points[n - 5], l = Math.hypot(e.x - b.x, e.z - b.z) || 1, dx = (e.x - b.x) / l, dz = (e.z - b.z) / l; w.finishStage({ x: e.x + dx * 37, z: e.z + dz * 37, yaw: Math.atan2(-dx, -dz), title: getLanguage() === "sl" ? "VELIKI SMUK" : getLanguage() === "de" ? "GROSSE ABFAHRT" : "THE BIG DOWNHILL" }); }
     const lead = [...R].sort((a, b) => a.time - b.time)[0]; this.race.best = lead ? gates.map((g) => this._rivalAt(lead, g.along)) : null; this._hud.hud.classList.add("lsk"); this.setCtl(); this._hud.title.classList.remove("on"); this._tt = 0; return { ok: true };
   },
 
@@ -34,7 +34,7 @@ const SkiLive = {
     const grp = new THREE.Group(), gates = [], L = rec.length; this._vcMat = this._vcMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
     let side = 1; const gl = [];
     for (let a = Math.max(34, C.step * 1.2); a < L - 38; a += C.step) {
-      const pt = this._pointAt(a), A = this._pointAt(Math.min(L, a + 20)), bend = Math.abs(Math.atan2(pt.tx * A.tz - pt.tz * A.tx, pt.tx * A.tx + pt.tz * A.tz)), amp = C.amp * (1 - clamp(bend * 1.4, 0, 0.75)) * (C.top ? sstep(55, 125, a) : sstep(20, 80, a));
+      const pt = this._pointAt(a), A = this._pointAt(Math.min(L, a + 20)), bend = Math.abs(Math.atan2(pt.tx * A.tz - pt.tz * A.tx, pt.tx * A.tx + pt.tz * A.tz)), amp = C.amp * (1 - clamp(bend * 1.4, 0, 0.75)) * (C.top ? sstep(30, 100, a) : sstep(20, 80, a));
       const bad = (o) => { const X = pt.x + pt.nx * o, Z = pt.z + pt.nz * o; return this._nearObstacle(X, Z, C.half + 2.2) || this._nearObstacle(X + pt.tx * 8, Z + pt.tz * 8, C.half); }, o = [1, 0.5, 0, -0.6, 1.8, -1.6, 2.6, -2.6].map((k) => side * amp * k).find((v) => !bad(v)); if (o === undefined) { side = -side; continue; }
       const x = pt.x + pt.nx * o, z = pt.z + pt.nz * o, col = side > 0 ? 0xe02440 : 0x1d5cff, ny = Math.atan2(pt.nx, pt.nz);
       for (const s of [-1, 1]) gl.push({ x: x + pt.nx * s * C.half, z: z + pt.nz * s * C.half, col, i: gates.length, kind: C.kind, yaw: s > 0 ? ny : ny + Math.PI });
@@ -63,7 +63,7 @@ const SkiLive = {
     // tik pred kamero se mreža mehko umakne, da ne zakrije smučarja
     const near = (M) => { M.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n float nD = smoothstep(5.5, 10.5, length(vViewPosition)), nH = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (nH >= nD) discard;"); }; M.customProgramCacheKey = () => "liveNear1"; };
     // mreže B: v odsekih po 40 do 70 m, kjer ob progi ni žičnic, hiš in drugih prog
-    const nv = [], nu = [], ni = [], posts = []; let run = 0; const W = Math.min(C.w / 2 - 1.5, H + (C.kind === "downhill" ? 9.5 : 7.5));
+    const nv = [], nu = [], ni = [], posts = []; let run = 0; const W = Math.min(C.w / 2 - 1.5, H + (C.kind === "downhill" ? 13 : 7.5));
     for (const s of [-1, 1]) { let prev = null, len = 0, gap = s > 0 ? 30 : 0; for (let a = 150; a < L - 60; a += 3) { if (gap > 0) { gap -= 3; prev = null; continue; } const p = this._pointAt(a), o = off(a) * 0.35 + s * W, x = p.x + p.nx * o, z = p.z + p.nz * o; if (this._nearObstacle(x, z, 2.2) || rec.points.some((q, i) => Math.abs(rec.cum[i] - a) > 40 && Math.hypot(q.x - x, q.z - z) < W * 0.8)) { prev = null; gap = 12; continue; }
       const y = this._groundY(x, z), b = nv.length / 3; nv.push(x, y, z, x, y + 1.75, z); nu.push(run, 0, run, 1); if (prev !== null) ni.push(prev, prev + 1, b, prev + 1, b + 1, b); prev = b; run += 1.5; posts.push([x, y, z]); len += 3; if (len > 42 + rng() * 34) { len = 0; gap = 24 + rng() * 40; } } }
     if (ni.length) { const n = new THREE.BufferGeometry(); n.setAttribute("position", new THREE.Float32BufferAttribute(nv, 3)); n.setAttribute("uv", new THREE.Float32BufferAttribute(nu, 2)); n.setIndex(ni); n.computeVertexNormals(); const nm = new THREE.Mesh(n, new THREE.MeshStandardMaterial({ color: 0xe5352b, map: this.world.netTex(), transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, roughness: 0.9 })); nm.frustumCulled = false; near(nm.material); grp.add(nm);
@@ -87,11 +87,13 @@ const SkiLive = {
   /** Uvod: jezero in zgornja postaja, nato smučar na startu, na koncu pogled čez njegova ramena */
   _introCam() {
     const V = this.live, cam = this.world.camera, u = clamp((11.4 - V.cd) / 8, 0, 1), P = V.hold, fx = Math.sin(V.yaw), fz = Math.cos(V.yaw), K = this.world.d.summitLake || { x: P.x, z: P.z, y: P.y }, S = this.world.d.lifts.reduce((a, l) => (l.top.y > a.top.y ? l : a)).top, port = clamp((1 - cam.aspect) * 1.6, 0, 1), g = (x, z, h) => Math.max(this.gy(x, z) + 1.2, h), mx = (K.x * 1.2 + S.x) / 2.2, mz = (K.z * 1.2 + S.z) / 2.2;
-    const A = [[K.x + 78, K.y + 34 + port * 12, K.z - 52 - port * 14], [mx, K.y + 1, mz], 50 + port * 14], B = [[K.x + 40, K.y + 19, K.z - 78], [lerp(mx, P.x, 0.45), K.y + 4, lerp(mz, P.z, 0.45)], 50 + port * 12], sx = P.x + fx * 4.6 + fz * 2.6, sz = P.z + fz * 4.6 - fx * 2.6, D = [[sx, g(sx, sz, P.y + 1.15), sz], [P.x, P.y + 0.95, P.z], 40 + port * 12], ex = P.x - fx * 6, ez = P.z - fz * 6, E = [[ex, g(ex, ez, P.y + 2.7), ez], [P.x + fx * 14, P.y - 0.6, P.z + fz * 14], 58 + port * 8];
-    const mix = (a, b, k) => { k = k * k * (3 - 2 * k); return [0, 1].map((i) => a[i].map((v, j) => lerp(v, b[i][j], k))).concat(lerp(a[2], b[2], k)); }; const LT = this.world.d.lifts.reduce((a, l) => (l.top.y > a.top.y ? l : a)), bl = LT.bottom || LT.base || P, dl = Math.hypot(bl.x - S.x, bl.z - S.z) || 1; let nx = (bl.z - S.z) / dl, nz = -(bl.x - S.x) / dl; if (nx * (P.x - S.x) + nz * (P.z + 40 - S.z) < 0) { nx = -nx; nz = -nz; }
-    const bx = S.x + nx * 40, bz = S.z + nz * 40, B0 = [[bx, this.gy(bx, bz) + 1.9, bz], [S.x + nz * 5, S.y + 5.5, S.z - nx * 5], 48 + port * 20], B1 = [[bx, this.gy(bx, bz) + 1.9, bz], [lerp(S.x, P.x, 0.75), P.y + 3, lerp(S.z, P.z, 0.75)], 48 + port * 17];      // postaja od spodaj, z višine smučarja
-    let q; if (u < 0.28) q = mix(A, B, (u / 0.28) * 0.6); else if (u < 0.55) q = mix(B0, B1, (u - 0.28) / 0.27); else if (u < 0.8) { const k = (u - 0.55) / 0.25; q = mix(D, [[D[0][0] + fz * 1.1, D[0][1] + 0.25, D[0][2] - fx * 1.1], D[1], D[2]], k); } else q = mix(D, E, (u - 0.8) / 0.2);
-    if (u >= 0.8) { const k = (u - 0.8) / 0.2, e = k * k * (3 - 2 * k), a = Math.PI * e, R = 5.4, a0 = Math.atan2(sx - P.x, sz - P.z), a1 = V.yaw + Math.PI, da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), an = a0 + da * e; void a; const x = P.x + Math.sin(an) * R, z = P.z + Math.cos(an) * R; q[0] = [x, g(x, z, lerp(D[0][1], E[0][1], e)), z]; const e2 = Math.pow(e, 5); q[1] = [0, 1, 2].map((i) => lerp(D[1][i], E[1][i], e2)); }
+    const A = [[K.x + 78, K.y + 34 + port * 12, K.z - 52 - port * 14], [mx, K.y + 1, mz], 50 + port * 14], B = [[K.x + 40, K.y + 19, K.z - 78], [lerp(mx, P.x, 0.45), K.y + 4, lerp(mz, P.z, 0.45)], 50 + port * 12];
+    const mix = (a, b, k) => { k = k * k * (3 - 2 * k); return [0, 1].map((i) => a[i].map((v, j) => lerp(v, b[i][j], k))).concat(lerp(a[2], b[2], k)); }; let q;
+    if (u < 0.24) { q = mix(A, B, (u / 0.24) * 0.6); V.look = null; }
+    else {      // smučar pogleda proti zgornji sedežnici, nato se obrne naravnost navzdol; kamera gleda čez njegova ramena
+      const e = sstep(0.50, 0.86, u), up = Math.atan2(S.x - P.x, S.z - P.z), da = Math.atan2(Math.sin(V.yaw - up), Math.cos(V.yaw - up)), a = up + da * e, sx = Math.sin(a), cx = Math.cos(a), R = lerp(5.2, 6, e), x = P.x - sx * R + cx * 1.1 * (1 - e), z = P.z - cx * R - sx * 1.1 * (1 - e), s = 16, y1 = lerp(P.y + 5.2, this.gy(P.x + fx * s, P.z + fz * s) + 0.7, e);
+      V.look = up + da * sstep(0.46, 0.80, u); q = [[x, g(x, z, lerp(P.y + 1.5, P.y + 2.7, e)), z], [P.x + sx * s, y1, P.z + cx * s], lerp(54, 58, e) + port * lerp(14, 8, e)];
+    }
     cam.position.set(...q[0]); cam.fov = q[2]; cam.updateProjectionMatrix(); cam.lookAt(...q[1]);
   },
   /** Način krmiljenja na tekmi: en palec, dva palca ali gumba */
@@ -103,7 +105,7 @@ const SkiLive = {
     const V = this.live, I = this.input, k = this._skier(); I.rewindPressed = I.liftPressed = I.snackPressed = I.mapPressed = I.backPressed = false; k.e = 100; k.hp = 100; this._eStage = 0;
     { const on = !!(V.show && V.cd > 3.45); if (on !== !!V.shown) { V.shown = on; this._hud.hud.classList.toggle("intro", on); const el = document.getElementById("liveIn") || this._hud.hud.parentNode.appendChild(Object.assign(document.createElement("div"), { id: "liveIn" })); el.className = on ? "on" : ""; if (on) { const p = V.rec.points[0]; void p; el.innerHTML = "<b></b><span></span>"; el.children[0].textContent = "Zvoh, 1965 m"; el.children[1].textContent = Math.round(V.rec.length / 10) * 10 + " m, ↓ " + Math.round(V.rec.drop) + " m"; } else if (V.hint) { this._banner(V.hint, "", "", 4); V.hint = null; } } }
     if (V.show && V.cd > 3.6 && (I.keys.size || I.stick || V.skip)) V.cd = 3.5;
-    if (V.cd > 0) { if (V.cd < 3.4 && !this.world._cal) this.world.calibrate(); V.cd -= dt; const n = Math.ceil(V.cd - 0.6), el = document.getElementById("liveCd"); this.pos.copy(V.hold); this.vel.set(0, 0, 0); this.yaw = V.yaw; if (n !== V.n && n <= 3) { V.n = n; el.textContent = n > 0 ? String(n) : this.opts.liveGo ? this.opts.liveGo() : "GO"; el.className = "live-cd"; void el.offsetWidth; el.className = "live-cd on"; if (this.opts.onCue) this.opts.onCue(n > 0 ? "tap" : "start"); } if (V.cd <= 0.6) { V.cd = 0; this.vel.set(Math.sin(this.yaw) * 5, 0, Math.cos(this.yaw) * 5); } }
+    if (V.cd > 0) { if (V.cd < 3.4 && !this.world._cal) this.world.calibrate(); V.cd -= dt; const n = Math.ceil(V.cd - 0.6), el = document.getElementById("liveCd"); this.pos.copy(V.hold); this.vel.set(0, 0, 0); this.yaw = V.show && V.cd > 3.4 && V.look != null ? V.look : V.yaw; if (n !== V.n && n <= 3) { V.n = n; el.textContent = n > 0 ? String(n) : this.opts.liveGo ? this.opts.liveGo() : "GO"; el.className = "live-cd"; void el.offsetWidth; el.className = "live-cd on"; if (this.opts.onCue) this.opts.onCue(n > 0 ? "tap" : "start"); } if (V.cd <= 0.6) { V.cd = 0; this.vel.set(Math.sin(this.yaw) * 5, 0, Math.cos(this.yaw) * 5); } }
     else if (this.race) { V.t = this.race.t; while (V.tr.length / 2 <= V.t * 2) V.tr.push(Math.round(this.pos.x * 10), Math.round(this.pos.z * 10)); }
     // nasprotniki
     const t0 = V.cd > 0 ? 0 : this.race ? this.race.t : V.t += dt, W = this._W || 390, Hh = this._H || 700;
@@ -112,7 +114,7 @@ const SkiLive = {
       if (R.lab) { _v3.set(x, y + 2.35, z).project(this.world.camera); const on = _v3.z < 1 && Math.abs(_v3.x) < 1 && D > 5 && D < 260; R.lab.classList.toggle("on", on); if (on) R.lab.style.transform = `translate(${Math.round((_v3.x * 0.5 + 0.5) * W)}px,${Math.round((0.5 - _v3.y * 0.5) * Hh)}px) translate(-50%,-100%)`; } });
   },
 
-  _liveOver(ok) { const r = this.race, V = this.live, res = { ok, C: V.C, time: Math.round((r.t + this.penalty) * 100) / 100, penalty: this.penalty, gates: r.passed, total: this.course.gates.length, top: Math.round(this.topSpeed * 3.6), trace: V.tr.slice() }; V.old = r.grp; r.grp = null; this._endRace(); this.free = false; this._finStart(ok, r); this.world.skiRacing = true; this._hud.banner.classList.remove("on"); this._bt = 0; if (this.opts.onLive) this.opts.onLive(res); },
+  _liveOver(ok) { const r = this.race, V = this.live, C0 = V.C.gold, res = { ok, C: V.C, time: Math.round((r.t + this.penalty) * 100) / 100, penalty: this.penalty, gates: r.passed, total: this.course.gates.length, top: Math.round(this.topSpeed * 3.6), trace: V.tr.slice() }; V.old = r.grp; r.grp = null; const q = res.time / (r.ref || C0); this._endRace(); this.free = false; this._finStart(ok, r); this._hud.hud.classList.add("fin"); this.fin.rank = ok ? (q <= LIVE_MED.gold ? 1 : q <= LIVE_MED.silver ? 2 : q <= LIVE_MED.bronze ? 3 : 0) : 0; this.world.skiRacing = true; this._hud.banner.classList.remove("on"); this._bt = 0; if (this.opts.onLive) this.opts.onLive(res); },
 
   /** Po cilju: smučar odpelje še malo po ravnem, zasuče smuči in se ustavi, preden se teren vzpne */
   _finStart(ok, r) {
@@ -127,16 +129,26 @@ const SkiLive = {
     F.v = Math.max(0, F.v - F.a * dt); const k = 1 - F.v / F.v0, turn = sstep(0.42, 0.86, k), yaw = Math.atan2(F.dx, F.dz) + F.side * 1.42 * turn, P = this.pos;
     this.yaw += Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)) * (1 - Math.exp(-dt * 7)); P.x += F.dx * F.v * dt; P.z += F.dz * F.v * dt; P.y = this._groundY(P.x, P.z); this.vel.set(F.dx * F.v, 0, F.dz * F.v);
     inp.brake = turn > 0.05 && F.v > 0.6; this.skid = turn * clamp(F.v / 6, 0, 1.2); this.lean = lerp(this.lean, 0, 1 - Math.exp(-dt * 5)); this.steerS = lerp(this.steerS, 0, 1 - Math.exp(-dt * 6)); this.shake = 0; this.load = lerp(this.load, 1, 1 - Math.exp(-dt * 6)); this._lastInput = inp;
-    if (F.v > 0.3) { this._addTrack(dt); this._sprayGround(dt, "groomed", F.v); } F.up = lerp(F.up, F.ok && F.v < 1.5 ? 1 : 0, 1 - Math.exp(-dt * 4)); return true;
+    if (F.v > 0.3) { this._addTrack(dt); this._sprayGround(dt, "groomed", F.v); } F.up = lerp(F.up, F.ok && F.v < 1.5 ? 1 : 0, 1 - Math.exp(-dt * 4)); this._podium(dt, F); return true;
   },
+  /** Stopničke: ko se smučar ustavi in ima medaljo, sledi kratka zatemnitev in podelitev pred Plažo */
+  _podium(dt, F) {
+    const st = this.world.stage; if (!F.rank || !st) return; if (F.v > 0.05 && !F.pod) return; F.ps = (F.ps || 0) + dt;
+    if (F.ps > 0.9 && !F.fd) { F.fd = document.createElement("div"); F.fd.className = "live-fade"; this._hud.hud.parentNode.appendChild(F.fd); void F.fd.offsetWidth; F.fd.classList.add("on"); }
+    if (F.ps > 1.35 && !F.pod) { F.pod = st.steps[F.rank - 1]; F.pt = 0; st.mine = F.rank; F.cp = null; this._gear(false); if (this.opts.onCue) this.opts.onCue("start"); }
+    if (F.pod) { F.pt += dt; const p = F.pod; this.pos.set(p.x, p.y - 0.2, p.z); this.yaw = st.yaw; this.vel.set(0, 0, 0); this.skid = this.lean = 0; if (F.pt > 0.12 && F.fd) { F.fd.classList.remove("on"); const e = F.fd; if (F.pt > 0.8) { e.remove(); } } }
+  },
+  /** Smuči in palice: na stopničkah jih smučar nima */
+  _gear(on) { const m = this.skier; if (!m) return; for (const s of m.skis || []) s.visible = on; for (const a of m.arms || []) if (a.pole) a.pole.visible = on; for (const q of m.arms || []) q.noPole = !on; },
   /** Kamera v izteku: mirno zaokroži pred smučarja in ga pokaže nad oknom z rezultatom */
   _finCam(dt) {
-    const F = this.fin, cam = this.world.camera, P = this.pos, k = sstep(0.7, 3.2, F.t), port = clamp((1 - cam.aspect) * 1.6, 0, 1), D = 6 + port * 2.4, a = Math.atan2(F.dx, F.dz) + Math.PI * (1 - k) + F.side * 0.95 * k; if (!F.cp) F.cp = cam.position.clone();
+    const F = this.fin, cam = this.world.camera, P = this.pos, k = sstep(0.7, 3.2, F.t); if (F.pod) { const st = this.world.stage, pt = clamp((1 - cam.aspect) * 1.6, 0, 1), a = st.yaw + 0.5 - 0.28 * (1 - Math.exp(-F.pt * 0.35)), D = 9.5 + pt * 6.5, x = st.x + Math.sin(a) * D, z = st.z + Math.cos(a) * D; cam.position.set(x, Math.max(this.gy(x, z) + 1.3, st.y + 1.9), z); cam.fov = 44 + pt * 8; cam.updateProjectionMatrix(); { const rs = document.querySelector(".live-res:not(.wait)"); F.sh = lerp(F.sh || 0, rs ? 1 : 0, 1 - Math.exp(-dt * 3)); } const sd = F.sh * (window.innerWidth >= 800 ? 2.9 : 0); cam.lookAt(st.x + Math.cos(a) * sd, st.y + 1.9 - F.sh * (0.1 + pt * 3.4), st.z - Math.sin(a) * sd); this.camLook = this.camAng = null; if (this.world.controls && this.world.controls.target) this.world.controls.target.set(st.x, st.y, st.z); return; }
+    const port = clamp((1 - cam.aspect) * 1.6, 0, 1), D = 6 + port * 2.4, a = Math.atan2(F.dx, F.dz) + Math.PI * (1 - k) + F.side * 0.95 * k; if (!F.cp) F.cp = cam.position.clone();
     const h0 = 2.5 - 0.7 * k, tx = P.x + Math.sin(a) * D, tz = P.z + Math.cos(a) * D, ty = Math.max(this.gy(tx, tz) + 1.35, P.y + h0); F.cp.lerp(_v2.set(tx, ty, tz), 1 - Math.exp(-dt * 5)); F.cp.y = Math.max(F.cp.y, this.gy(F.cp.x, F.cp.z) + 1.2); cam.position.copy(F.cp); const fv = lerp(cam.fov, 50, 1 - Math.exp(-dt * 3)); cam.fov = F.fv = F.fv === undefined ? cam.fov : lerp(F.fv, 50, 1 - Math.exp(-dt * 2.4)); void fv; cam.updateProjectionMatrix(); cam.lookAt(P.x, P.y + lerp(1, 0.25 - port * 1.5, k), P.z);
     this.camLook = null; this.camAng = null; if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
   },
 
-  _liveOff() { const V = this.live, LI = document.getElementById("liveIn"); if (LI) LI.className = ""; if (this._hud.hud) this._hud.hud.classList.remove("intro"); this.world.liveRace = this.world.liveClear = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); this.setCtl(null); }
+  _liveOff() { const V = this.live, LI = document.getElementById("liveIn"); if (LI) LI.className = ""; if (this._hud.hud) this._hud.hud.classList.remove("intro", "fin"); this.world.liveRace = this.world.liveClear = false; if (this.fin && this.fin.fd) this.fin.fd.remove(); if (this.fin && this.fin.pod) this._gear(true); this.fin = null; if (this.world.stage) this.world.finishStage(null); if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); this.setCtl(null); }
 };
 Object.defineProperties(SkiMode.prototype, Object.getOwnPropertyDescriptors(SkiLive));
 SkiMode.LIVE = LIVE; SkiMode.LIVE_MED = LIVE_MED;

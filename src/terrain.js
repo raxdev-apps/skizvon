@@ -895,7 +895,7 @@ function loadEmbedded(d, map) {
       k += v;
       trees[i * 3] = c.x + (k % W); trees[i * 3 + 1] = c.z + ((k / W) | 0); trees[i * 3 + 2] = B[o++] / 4;
     }
-    if (d.raceLine) { const keep = []; for (let i = 0; i < n3; i++) { const x = trees[i * 3], z = trees[i * 3 + 1]; let ok = true; for (let q = 0; ok && q < d.raceLine.length; q++) if (Math.hypot(d.raceLine[q].x - x, d.raceLine[q].z - z) < 18) ok = false; if (ok) keep.push(x, z, trees[i * 3 + 2]); } trees = new Float32Array(keep); }
+    if (d.raceLine) { const keep = []; for (let i = 0; i < n3; i++) { const x = trees[i * 3], z = trees[i * 3 + 1]; let ok = true; for (let q = 0; ok && q < d.raceLine.length; q++) if (Math.hypot(d.raceLine[q].x - x, d.raceLine[q].z - z) < 24) ok = false; if (ok) keep.push(x, z, trees[i * 3 + 2]); } trees = new Float32Array(keep); }
     const a = map.area, ab = decodeBytes(a.b);
     areaAt = (x, z) => { const i = Math.round((x - a.x) / a.s), j = Math.round((z - a.z) / a.s); if (i < 0 || j < 0 || i >= a.nx || j >= a.nz) return 0; const q = j * a.nx + i; return (ab[q >> 3] >> (7 - (q & 7))) & 1; };
   }
@@ -2026,16 +2026,22 @@ function allowedFor(zone, kind) {
 
 /** Teren pod parkiriščem, cesto in vasjo se zravna, preden nastaneta relief in gozd */
 /* ---------- Smuk z vrha Zvoha: start tik pod izstopom s sedežnice, navožen sneg na grebenu in v ravnini nad Plažo ---------- */
-const RACE_LINE = [[613,-1786],[614,-1768],[612,-1752],[604,-1736],[588,-1721],[565,-1702],[542,-1683],[520,-1663],[498,-1642],[478,-1620],[459,-1597],[441,-1573],[424,-1548],[408,-1522],[392,-1497],[376,-1472],[360,-1446],[343,-1422],[323,-1399],[298,-1384],[269,-1378],[240,-1382],[212,-1393],[188,-1405],[159,-1424],[135,-1441],[110,-1457],[85,-1473],[59,-1489],[32,-1501],[3,-1511],[-25,-1515],[-55,-1513],[-84,-1506],[-112,-1496],[-137,-1480],[-160,-1461],[-180,-1438],[-196,-1413],[-209,-1386],[-220,-1358],[-231,-1330],[-242,-1302],[-254,-1275],[-266,-1248],[-278,-1220],[-291,-1193],[-303,-1166],[-316,-1138],[-328,-1111],[-340,-1087],[-354,-1060],[-364,-1036],[-374,-1010],[-385,-984],[-398,-957],[-411,-930]];
+const RACE_LINE = [[609,-1755],[600,-1738],[586,-1721],[565,-1702],[542,-1683],[520,-1663],[498,-1642],[478,-1620],[459,-1597],[441,-1573],[424,-1548],[408,-1522],[392,-1497],[376,-1472],[360,-1446],[343,-1422],[323,-1399],[298,-1384],[269,-1378],[240,-1382],[212,-1393],[188,-1405],[159,-1424],[135,-1441],[110,-1457],[85,-1473],[59,-1489],[32,-1501],[3,-1511],[-25,-1515],[-55,-1513],[-84,-1506],[-112,-1496],[-137,-1480],[-160,-1461],[-180,-1438],[-196,-1413],[-209,-1386],[-220,-1358],[-231,-1330],[-242,-1302],[-254,-1275],[-266,-1248],[-278,-1220],[-291,-1193],[-303,-1166],[-316,-1138],[-327,-1113],[-340,-1090],[-356,-1069],[-375,-1051],[-395,-1035]];
 const SUMMIT_LAKE = { x: 648, z: -1796, rx: 35, rz: 37, y: 1956.7 };
 function gradeRace(d) {
   const C = d.core; if (!C || !(700 < C.x1)) return; const path = resamplePath(chaikin(RACE_LINE.map(([x, z]) => ({ x, z })), 2), 8), n = path.length, h = path.map((p) => coreH(C, p.x, p.z)), cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
-  const T = h.slice(), L = cum[n - 1], fill = (s0, s1, G) => { let i1 = n - 1; while (i1 > 0 && cum[i1] > s1) i1--; for (let i = i1 - 1; i >= 0 && cum[i] >= s0; i--) T[i] = Math.max(T[i], T[i + 1] + G * (cum[i + 1] - cum[i])); };
-  fill(0, 66, 0.062); fill(L - 440, L - 112, 0.078); for (let k = 0; k < 6; k++) for (let i = 1; i < n - 1; i++) if (T[i] > h[i] + 0.05) T[i] = Math.max(h[i], (T[i - 1] + T[i] * 2 + T[i + 1]) / 4);
-  const W = new Float32Array(C.nx * C.nz), A = new Float32Array(C.nx * C.nz), ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-  for (let i = 0; i < n; i++) { const top = cum[i] < 86, add = T[i] - h[i]; if (add < 0.06) continue; const r0 = top ? 7 : 15, r1 = r0 + (top ? 9 : 14) + add * 3; for (let b = Math.ceil((path[i].z - r1 - C.z0) / C.s); b <= (path[i].z + r1 - C.z0) / C.s; b++) for (let a = Math.ceil((path[i].x - r1 - C.x0) / C.s); a <= (path[i].x + r1 - C.x0) / C.s; a++) { if (a < 0 || b < 0 || a >= C.nx || b >= C.nz) continue; const D = Math.hypot(C.x0 + a * C.s - path[i].x, C.z0 + b * C.s - path[i].z), w = 1 - ss(r0, r1, D), k = b * C.nx + a, f = w * w + 1e-6; if (w > 0) { A[k] += T[i] * f * f; W[k] += f * f; if (w > (gradeRace.M[k] || 0)) gradeRace.M[k] = w; } } }
-  for (let k = 0; k < W.length; k++) if (W[k] > 0) { const m = gradeRace.M[k] || 0, t = A[k] / W[k]; if (t > C.H[k]) C.H[k] += (t - C.H[k]) * m; }
-  gradeRace.M = {}; d.raceLine = path; d.raceTop = 66; d.summitLake = SUMMIT_LAKE;
+  /* Smukaška trasa kot jo navozijo teptalci: gladek vzdolžni profil brez vzponov in grbin, 40 m široko, z rahlim nagibom v zavojih.
+     T = zglajena višina z najmanjšim padcem, B = prečni nagib; rob se mehko zlije z naravnim pobočjem. */
+  const L = cum[n - 1], ds = L / (n - 1), ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, blur = (A, q) => { let X = A.slice(); for (let k = 0; k < q; k++) { const Y = X.slice(); for (let i = 1; i < X.length - 1; i++) Y[i] = (X[i - 1] + 2 * X[i] + X[i + 1]) / 4; X = Y; } return X; };
+  const nor = path.map((p, i) => { const a = path[Math.max(0, i - 2)], b = path[Math.min(n - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.z - a.z) / l, -(b.x - a.x) / l]; }), avg = path.map((p, i) => { let q = 0; for (const o of [-10, -5, 0, 5, 10]) q += coreH(C, p.x + nor[i][0] * o, p.z + nor[i][1] * o); return q / 5; });
+  const drop = (s) => (s < 60 ? 0.2 : s > L - 50 ? 0.045 : s > L - 130 ? 0.08 : s > 1190 ? 0.098 : 0.16); let T = blur(avg, 14);
+  for (let r = 0; r < 3; r++) { const F = T.slice(), G = T.slice(); for (let i = 1; i < n; i++) F[i] = Math.min(F[i], F[i - 1] - drop(cum[i]) * ds); for (let i = n - 2; i >= 0; i--) G[i] = Math.max(G[i], G[i + 1] + drop(cum[i]) * ds); T = blur(T.map((_, i) => (F[i] + G[i]) / 2), 6); }
+  const tilt = blur(path.map((p, i) => clamp((coreH(C, p.x + nor[i][0] * 14, p.z + nor[i][1] * 14) - coreH(C, p.x - nor[i][0] * 14, p.z - nor[i][1] * 14)) / 28 * 0.5, -0.07, 0.07)), 20), best = new Map();
+  for (let i = 0; i < n - 1; i++) { const p = path[i], q = path[i + 1], ex = q.x - p.x, ez = q.z - p.z, l2 = ex * ex + ez * ez || 1, R = 64; for (let b = Math.max(0, Math.ceil((Math.min(p.z, q.z) - R - C.z0) / C.s)); b <= Math.min(C.nz - 1, (Math.max(p.z, q.z) + R - C.z0) / C.s); b++) for (let a = Math.max(0, Math.ceil((Math.min(p.x, q.x) - R - C.x0) / C.s)); a <= Math.min(C.nx - 1, (Math.max(p.x, q.x) + R - C.x0) / C.s); a++) { const x = C.x0 + a * C.s, z = C.z0 + b * C.s, u0 = ((x - p.x) * ex + (z - p.z) * ez) / l2, u = clamp(u0, 0, 1), D = Math.hypot(x - p.x - ex * u, z - p.z - ez * u), k = b * C.nx + a, o = best.get(k); if (D < R && (!o || D < o[0])) best.set(k, [D, i + u, (x - p.x - ex * u) * lerp(nor[i][0], nor[i + 1][0], u) + (z - p.z - ez * u) * lerp(nor[i][1], nor[i + 1][1], u)]); } }
+  const RW = (C.race = new Float32Array(C.nx * C.nz));      // 1 = steptana tekmovalna proga (brez valov in robov drugih prog)
+  for (const [k, [D, f, o]] of best) { RW[k] = 1 - ss(20, 29, D); const i = Math.min(n - 2, Math.floor(f)), u = f - i, s = f * ds, t = lerp(T[i], T[i + 1], u) + lerp(tilt[i], tilt[i + 1], u) * clamp(o, -24, 24), r0 = lerp(9, 21, ss(8, 70, s)), w = 1 - ss(r0, r0 + lerp(7, 13, ss(8, 70, s)) + Math.abs(t - C.H[k]) * 2.6, D); if (w > 0) C.H[k] += (t - C.H[k]) * w; }
+  d.raceT = T;
+  gradeRace.M = {}; d.raceLine = path; d.raceTop = 30; d.summitLake = SUMMIT_LAKE;
 }
 gradeRace.M = {};
 
