@@ -1111,7 +1111,7 @@ class World3D {
 
   /** Naprava si zapomni, kaj zmore gladko: naslednja tekma tako začne brez zatikanja. Po treh dneh poskusi znova v polni ločljivosti. */
   _saveGfx() {
-    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, li: !!this._lite, v: 3, t: Date.now() })); } catch (e) { /* brez shrambe */ }
+    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, li: !!this._lite, lo: this._prMin || 0, v: 4, t: Date.now() })); } catch (e) { /* brez shrambe */ }
   }
   /** Lahki način: enaka slika od blizu, redkejše gore in gozd v daljavi ter manjša karta senc */
   setLite(on) {
@@ -1119,10 +1119,36 @@ class World3D {
     const s = this.sun && this.sun.shadow, z = on ? Math.min(1024, this.q.shadowMap || 1024) : this.q.shadowMap || 1024; if (s && s.mapSize.x !== z) { s.mapSize.set(z, z); if (s.map) { s.map.dispose(); s.map = null; } }
     this._trN = 0;
   }
+  /** En korak k hitrejši sliki; false = ni več česa odvzeti */
+  _gfxStep() {
+    const R = this.renderer, pr = R.getPixelRatio(), lo = this._prMin || 0.72;
+    if (this.aoPass && this.aoPass.ao) { this.aoPass.ao = false; this._noAO = true; }
+    else if (!this._lite) this.setLite(true);
+    else if (pr > 1.3) R.setPixelRatio(Math.max(1.2, pr - 0.35));
+    else if (pr > 1 && lo < pr) R.setPixelRatio(Math.max(1, lo));
+    else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;
+    else if (pr > lo + 0.01) R.setPixelRatio(Math.max(lo, pr - 0.14));
+    else return false;
+    this._resize(); return true;
+  }
+  /** Med odštevanjem enkrat izmeri napravo in izbere stopnjo, da se slika med vožnjo ne spreminja */
+  calibrate() {
+    if (this._cal || !this.renderer || !this.composer || (typeof document !== "undefined" && document.hidden)) return; this._cal = true;
+    const R = this.renderer, gl = R.getContext(), px = new Uint8Array(4), sync = () => { R.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }, T0 = performance.now();
+    const ms = (n) => { const a = []; this.render(); sync(); for (let i = 0; i < n; i++) { const t = performance.now(); this.render(); sync(); a.push(performance.now() - t); } return a.sort((x, y) => x - y)[n >> 1]; };
+    try {
+      let t = ms(3); for (let k = 0; k < 9 && t > 21 && performance.now() - T0 < 1700; k++) {
+        const pr = R.getPixelRatio(), bl = this.bloomPass && this.bloomPass.enabled; if (!this._gfxStep()) break; const q = R.getPixelRatio(), u = ms(3);
+        if (q < pr && u > t * 0.94) { R.setPixelRatio(pr); this._resize(); this._prMin = pr; if (!bl) break; continue; }      // nižja ločljivost nič ne pomaga: naj ostane ostra
+        t = u;
+      }
+      this.calMs = Math.round(t); this._saveGfx(); this._slow = this._fpsAcc = this._fpsFrames = 0;
+    } catch (e) { console.warn("[world3d] umerjanje", e); }
+  }
   restoreGfx() {
     let g = null; try { g = JSON.parse(localStorage.getItem("skiresort1.gfx") || "null"); } catch (e) { /* */ }
-    if (!this.renderer || !g || g.v !== 3 || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
-    this.renderer.setPixelRatio(clamp(g.pr < 1 ? g.pr + 0.14 : g.pr, 0.72, this.renderer.getPixelRatio()));      // morda je bila naprava zadnjič le obremenjena: poskusi stopnjo više
+    if (!this.renderer || !g || g.v !== 4 || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
+    this.renderer.setPixelRatio(clamp(g.pr, 0.72, this.renderer.getPixelRatio())); this._prMin = g.lo || 0; this._cal = true;
     if (g.li) this.setLite(true);
     if (g.ao === false || (g.ao === undefined && g.pr < 1)) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
     if (!g.bl && this.bloomPass) this.bloomPass.enabled = false;
@@ -4235,16 +4261,9 @@ class World3D {
       else if (this.skiFocus && this.renderer) {            // smučanje mora teči gladko: najprej ločljivost, nato bleščanje in sence
         this._slow = this.fps < 42 ? (this._slow || 0) + 1 : 0;
         this._rideT = (this._rideT || 0) + 1;      // med vožnjo naj bo slika stalna: prilagajanje samo na začetku ali v sili
-        if (this._slow >= (this.fps < 24 ? 1 : 2) && (this._rideT < 12 || this.fps < 27)) {
-          const pr = this.renderer.getPixelRatio();
-          if (this.aoPass && this.aoPass.ao) { this.aoPass.ao = false; this._noAO = true; this._saveGfx(); }
-          else if (!this._lite) { this.setLite(true); this._saveGfx(); }
-          else if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
-          else if (pr > 1) this.renderer.setPixelRatio(1);
-          else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;      // brez menjave izhoda: sicer bi se sredi vožnje znova prevedli vsi senčilniki
-          else if (pr > 0.72) this.renderer.setPixelRatio(pr - 0.14);
-          if (this.renderer.getPixelRatio() !== pr || pr > 0.72) this._saveGfx();
-          this._resize(); this._slow = this.fps < 24 ? 0 : -1;
+        if (this._slow >= (this.fps < 24 ? 1 : 2) && (this._rideT < (this._cal ? 0 : 12) || (this.fps < 24 && this._slow > 3))) {
+          if (this._gfxStep()) this._saveGfx();
+          this._slow = this.fps < 24 ? 0 : -1;
         }
       } else if ((this._rideT = 0) || (this.opts.quality === "auto" && this.renderer)) {
         if (this.fps < 28) this._lowFpsTime++;

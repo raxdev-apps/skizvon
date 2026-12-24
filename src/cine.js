@@ -78,7 +78,7 @@ class TemporalPass {
     this.c = mk("varying vec2 vUv; uniform sampler2D tC; void main(){ gl_FragColor = texture2D(tC, vUv); }", { tC: { value: null } });
     this.VP = new THREE.Matrix4(); this.old = new THREE.Matrix4(); this.inv = new THREE.Matrix4(); this.T = new THREE.Matrix4(); this.ski = new THREE.Vector3(); this.at = new THREE.Vector3(1e9, 0, 0);
   }
-  setSize(w, h) { this.w = w; this.H = h; for (const t of this.h) t.setSize(w, h); this.m.uniforms.uP.value.set(1 / w, 1 / h); this.ok = false; }
+  setSize(w, h) { w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h)); this.w = w; this.H = h; for (const t of this.h) t.setSize(w, h); this.m.uniforms.uP.value.set(1 / w, 1 / h); this.ok = false; }
   /** Pred izrisom: matrike za premik prejšnje slike in delček pike zamika */
   begin(ski) {
     const c = this.camera, u = this.m.uniforms, hal = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; }; c.updateMatrixWorld(); if (c.view && c.view.enabled) c.clearViewOffset();

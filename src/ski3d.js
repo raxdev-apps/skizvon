@@ -266,13 +266,13 @@ class SnowPatch {
     const n = this.n, g = new THREE.BufferGeometry();
     for (const [k, c] of [["position", 3], ["normal", 3], ["uv", 2], ["aG", 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * n * c), c).setUsage(THREE.DynamicDrawUsage));
     const idx = new Uint32Array((n - 1) * (n - 1) * 6);
-    let o = 0;
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    let o = 0; const tiles = [], T = Math.ceil((n - 1) / 8);      // 8 × 8 kosov: kar je za kamero, se ne riše
+    for (let tj = 0; tj < n - 1; tj += T) for (let ti = 0; ti < n - 1; ti += T) { const s0 = o; for (let j = tj; j < Math.min(n - 1, tj + T); j++) for (let i = ti; i < Math.min(n - 1, ti + T); i++) {
       const a = j * n + i, b = a + 1, c = a + n, e = c + 1;
       idx[o++] = a; idx[o++] = c; idx[o++] = b; idx[o++] = b; idx[o++] = c; idx[o++] = e;
-    }
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    const m = new THREE.Mesh(g, this.mat);
+    } tiles.push({ s: s0, c: o - s0, k: Math.min(n - 1, tj + (T >> 1)) * n + Math.min(n - 1, ti + (T >> 1)) }); }
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.addGroup(0, o, 0);
+    const m = new THREE.Mesh(g, [this.mat]); m.userData.tiles = tiles; m.userData.r = T * this.d.cell / this.sub * 0.75 + 12;
     m.receiveShadow = true; m.frustumCulled = false; m.visible = false;
     this.group.add(m);
     return m;
@@ -426,6 +426,13 @@ class SnowPatch {
     g.set(G4);
     this.fH.needsUpdate = this.fG.needsUpdate = true;
     this.fineU.uFO.value.set(P[0], P[2], this.d.cell / this.sub, this.n);
+  }
+
+  /** Nariši samo kose zaplate pred kamero */
+  cull(cam) {
+    const m = this.cur >= 0 && this.bufs[this.cur]; if (!m) return; const g = m.geometry, P = g.attributes.position.array, e = cam.matrixWorld.elements, c = cam.position, t = Math.tan(cam.fov * Math.PI / 360) * Math.max(1, cam.aspect), q = Math.hypot(1, t), r = m.userData.r; g.clearGroups(); let s = -1, n = 0;
+    for (const T of m.userData.tiles) { const x = P[T.k * 3] - c.x, y = P[T.k * 3 + 1] - c.y, z = P[T.k * 3 + 2] - c.z, f = -(x * e[8] + y * e[9] + z * e[10]), h = Math.abs(x * e[0] + y * e[1] + z * e[2]); if (f > -r && h * 1 - f * t < r * q) { if (s >= 0 && s + n === T.s) n += T.c; else { if (s >= 0) g.addGroup(s, n, 0); s = T.s; n = T.c; } } }
+    if (s >= 0) g.addGroup(s, n, 0);
   }
 
   _fineMove(x, z, ax, az) {
@@ -2378,7 +2385,7 @@ class SkiMode {
     cam.lookAt(cam.position.x + ax * 20 * Math.cos(down), cam.position.y - 20 * Math.sin(down), cam.position.z + az * 20 * Math.cos(down));
     this.camRoll = lerp(this.camRoll || 0, this.onGround && this.state === "run" ? clamp(-this.latAcc * 0.0065, -0.075, 0.075) : 0, ease(3.2)); cam.rotateZ(this.camRoll);
     if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
-    SKI_FX.on.value = 1;
+    SKI_FX.on.value = 1; cam.updateMatrixWorld(); if (this.patch && this.patch.cull) this.patch.cull(cam);
     SKI_FX.cam.value.copy(cam.position);
     SKI_FX.ski.value.set(P.x, P.y + 0.9, P.z);
   }
