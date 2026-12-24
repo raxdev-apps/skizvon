@@ -552,6 +552,8 @@ async function paintTerrain(d, S, seed) {
    ===================================================================== */
 /** Večplastna smreka z zasneženimi vejami (višina 1, osnova y=0) */
 /** Stoječi smučar (izvor = stopala, naprej = +z). Bela = barva bunde. */
+/** Smučar za daljavo; blizu ga zamenja podrobna postava */
+function skierLite() { return mergeGeos([P(Box(0.42, 0.03, 1.6), 0x2a2a2e, 0, 0.03, 0.08), P(Box(0.36, 0.72, 0.3), 0x3a3d44, 0, 0.46, 0.05), P(Box(0.5, 0.56, 0.36), 0xffffff, 0, 1.08, 0.05, 0.35), P(Box(0.23, 0.27, 0.26), 0xffffff, 0, 1.52, 0.18)]); }
 function skierGeometry() {
   const p = [];
   p.push(P(Box(0.16, 0.04, 1.7), 0x2a2a2e, -0.13, 0.02, 0.1));
@@ -575,15 +577,8 @@ function skierGeometry() {
 }
 
 /** Sedeči smučar (izvor = sredina sedeža) */
-function riderGeometry() {
-  const p = [];
-  p.push(P(Box(0.42, 0.56, 0.28), 0xffffff, 0, 0.36, -0.08));
-  p.push(P(Sph(0.13, 8, 6), 0xffffff, 0, 0.78, -0.06));
-  p.push(P(Box(0.38, 0.15, 0.45), 0x3a3d44, 0, 0.06, 0.16));
-  p.push(P(Box(0.3, 0.42, 0.13), 0x3a3d44, 0, -0.16, 0.38));
-  p.push(P(Box(0.18, 0.04, 1.5), 0x222226, -0.1, -0.4, 0.5));
-  p.push(P(Box(0.18, 0.04, 1.5), 0x222226, 0.1, -0.4, 0.5));
-  return mergeGeos(p);
+function riderGeometry() {      // le za daljavo: blizu ga zamenja podrobna postava
+  return mergeGeos([P(Box(0.42, 0.58, 0.28), 0xffffff, 0, 0.36, -0.08), P(Box(0.22, 0.26, 0.24), 0xffffff, 0, 0.78, -0.06), P(Box(0.38, 0.46, 0.4), 0x3a3d44, 0, -0.1, 0.24)]);
 }
 
 /** Avto (dolžina vzdolž z) */
@@ -1101,7 +1096,7 @@ class World3D {
       this.aoPass = new ContactPass(this.camera); this.aoPass.ao = !!this.q.ao && !this._noAO; composer.addPass(this.aoPass);
       const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, size.x / 2), Math.max(1, size.y / 2)), 0.35, 0.55, 0.86);
       composer.addPass(bloom);
-      composer.addPass(filmic(new OutputPass()));
+      composer.addPass(filmic(new OutputPass(), !(rt.samples > 0)));
       this.composer = composer;
       this.bloomPass = bloom;
     } catch (e) {
@@ -1121,7 +1116,7 @@ class World3D {
     let g = null; try { g = JSON.parse(localStorage.getItem("skiresort1.gfx") || "null"); } catch (e) { /* */ }
     if (!this.renderer || !g || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
     this.renderer.setPixelRatio(clamp(g.pr, 0.72, this.renderer.getPixelRatio()));
-    if (g.ao === false) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
+    if (g.ao === false || (g.ao === undefined && g.pr < 1)) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
     if (!g.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
     if (!g.bl && this.bloomPass) this.bloomPass.enabled = false;
     this._resize();
@@ -1338,8 +1333,11 @@ class World3D {
         const i0 = Math.floor(ti * (nx - 1) / T), i1 = Math.floor((ti + 1) * (nx - 1) / T), j0 = Math.floor(tj * (nz - 1) / T), j1 = Math.floor((tj + 1) * (nz - 1) / T), ix = new Uint32Array((i1 - i0) * (j1 - j0) * 6), bb = new THREE.Box3(); let q = 0;
         for (let j = j0; j < j1; j++) { const a = (j * (nx - 1) + i0) * 6, n = (i1 - i0) * 6; ix.set(idx.subarray(a, a + n), q); q += n; }
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) bb.expandByPoint(_v1.fromArray(pos, (j * nx + i) * 3));
-        const tg = new THREE.BufferGeometry(); tg.attributes = g.attributes; tg.setIndex(new THREE.BufferAttribute(ix, 1)); tg.boundingBox = bb; tg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); tg.boundingSphere.radius += 40; const m = new THREE.Mesh(tg, mat); m.receiveShadow = true; m.name = "terrain-tile"; m.matrixAutoUpdate = false; tiles.push(m); this.root.add(m);
+        // redkejša mreža za daljavo; ob robu ostanejo vse točke, da med ploščicami ni razpok
+        const lo = []; for (let j = j0; j < j1; j += 2) for (let i = i0; i < i1; i += 2) { const I = Math.min(i + 2, i1), J = Math.min(j + 2, j1), v = (x, z) => z * nx + x, L = []; L.push(v(i, j)); if (i === i0) for (let z = j + 1; z < J; z++) L.push(v(i, z)); L.push(v(i, J)); if (J === j1) for (let x = i + 1; x < I; x++) L.push(v(x, J)); L.push(v(I, J)); if (I === i1) for (let z = J - 1; z > j; z--) L.push(v(I, z)); L.push(v(I, j)); if (j === j0) for (let x = I - 1; x > i; x--) L.push(v(x, j)); if (L.length === 4) lo.push(L[0], L[1], L[3], L[3], L[1], L[2]); else if (I === i + 2 && J === j + 2) { const c = v(i + 1, j + 1); for (let k = 0; k < L.length; k++) lo.push(c, L[k], L[(k + 1) % L.length]); } else for (let z = j; z < J; z++) for (let x = i; x < I; x++) { const a = v(x, z), b = a + 1, c = a + nx, e = c + 1; lo.push(a, c, b, b, c, e); } }
+        const tg = new THREE.BufferGeometry(); tg.attributes = g.attributes; tg.setIndex(new THREE.BufferAttribute(ix, 1)); tg.boundingBox = bb; tg.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); tg.boundingSphere.radius += 40; const m = new THREE.Mesh(tg, mat); m.receiveShadow = true; m.name = "terrain-tile"; m.matrixAutoUpdate = false; tiles.push(m); this.root.add(m); m.userData.ix = [tg.index, new THREE.BufferAttribute(new Uint32Array(lo), 1)];
       }
+      this.terrainTiles = tiles;
       let cast = false; Object.defineProperty(mesh, "castShadow", { get: () => cast, set: (v) => { cast = v; for (const m of tiles) m.castShadow = v; } });
     }
     mesh.castShadow = this.q.shadowMap >= 2048;
@@ -1689,8 +1687,7 @@ class World3D {
         }`);
     };
     const m = new THREE.Mesh(g, pm);
-    m.name = "panorama";
-    this.root.add(m);
+    m.name = "panorama"; this.root.add(...cullSplit(m, (2 * R) / 8));
     this._buildCloudSea(R);
   }
 
@@ -1910,7 +1907,7 @@ class World3D {
     }
     // promet
     const nCars = 10;
-    this.traffic = new THREE.InstancedMesh(carGeometry(), this.mats.vc, nCars);
+    this.traffic = new THREE.InstancedMesh(carLite(), this.mats.vc, nCars);
     this.traffic.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.trafficCars = [];
     const rng = mulberry32(99);
@@ -2410,7 +2407,7 @@ class World3D {
     let riders = null;
     const riderSeat = [];
     if (seatsPer > 0) {
-      riders = new THREE.InstancedMesh(vis.carrier === "tbar" ? skierGeometry() : riderGeometry(), this.mats.vc, count * seatsPer);
+      riders = new THREE.InstancedMesh(vis.carrier === "tbar" ? (this.q.trees > 2500 ? skierLite() : skierGeometry()) : riderGeometry(), this.mats.vc, count * seatsPer);
       riders.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       const rr = mulberry32(count * 31 + seatsPer);
       for (let i = 0; i < count * seatsPer; i++) {
@@ -2632,21 +2629,14 @@ class World3D {
       const w = seats * 0.62 + 0.2;
       const sc = liftDark(V.seatColor);
       const parts = [
-        P(Box(0.4, 0.28, 0.32), 0x2a2f36, 0, 0, 0),
-        P(Box(0.1, V.hang - 0.2, 0.1), 0x5b6573, 0, -(V.hang - 0.2) / 2, -0.15),
-        P(Box(w, 0.1, 0.1), 0x5b6573, 0, -V.hang + 0.05, -0.15),
+        P(Box(0.1, V.hang - 0.1, 0.12), 0x5b6573, 0, -(V.hang - 0.2) / 2, -0.15),
         P(Box(w, 0.12, 0.6), sc, 0, -V.hang - 0.1, 0.1),
-        P(Box(w, 0.62, 0.09), sc, 0, -V.hang + 0.2, -0.2),
-        P(Box(w, 0.05, 0.05), 0x5b6573, 0, -V.hang + 0.45, 0.48),
-        P(Box(0.05, 0.6, 0.05), 0x5b6573, w / 2, -V.hang + 0.15, 0.48),
-        P(Box(0.05, 0.6, 0.05), 0x5b6573, -w / 2, -V.hang + 0.15, 0.48),
-        P(Box(w * 0.85, 0.05, 0.25), 0x5b6573, 0, -V.hang - 0.6, 0.55)
+        P(Box(w, 0.62, 0.09), sc, 0, -V.hang + 0.2, -0.2)
       ];
-      if (vis.heated) parts.push(P(Box(w * 0.9, 0.04, 0.5), 0xff6a2a, 0, -V.hang - 0.02, 0.1));
       body = new THREE.InstancedMesh(mergeGeos(parts), this.mats.vc, count);
       hiG = chairGeo(seats, V, vis.heated);
       if (vis.bubble && V.bubble !== false) {
-        const bg = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        const bg = new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
         bg.scale(w * 0.55, 1.0, 0.85);
         bg.rotateX(-Math.PI * 0.42);
         bg.translate(0, -V.hang + 0.55, 0.05);
@@ -2684,7 +2674,7 @@ class World3D {
         slots.push({ x, z, y: gy(x, z), yaw: yaw + (Math.random() - 0.5) * 0.4, phase: Math.random() * 6.28 });
       }
     }
-    const mesh = new THREE.InstancedMesh(skierGeometry(), this.mats.vc, max);
+    const mesh = new THREE.InstancedMesh(this.q.trees > 2500 ? skierLite() : skierGeometry(), this.mats.vc, max);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const rng = mulberry32(Math.floor(A.x * 7 + A.z * 3) >>> 0);
     for (let i = 0; i < max; i++) {
@@ -3160,7 +3150,7 @@ class World3D {
       z += row % 2 ? rowDepth + aisle : rowDepth;
       row++;
     }
-    const cars = new THREE.InstancedMesh(carGeometry(), this.mats.vc, Math.max(1, slots.length));
+    const cars = new THREE.InstancedMesh(carLite(), this.mats.vc, Math.max(1, slots.length));
     const rng = mulberry32(Math.floor((b ? b.x : 0) * 13 + (b ? b.z : 0)) >>> 0);
     for (let i = 0; i < slots.length; i++) {
       cars.setMatrixAt(i, _zero);
@@ -3234,7 +3224,7 @@ class World3D {
     if (!this.d) return;
     const max = this.q.skiers;
     if (!this.skierCrowd) {
-      const mesh = new THREE.InstancedMesh(skierGeometry(), this.mats.vc, max);
+      const mesh = new THREE.InstancedMesh(this.q.trees > 2500 ? skierLite() : skierGeometry(), this.mats.vc, max);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.frustumCulled = false;
       mesh.castShadow = true;
@@ -3805,7 +3795,7 @@ class World3D {
       const y = lerp(a.y, b.y, t);
       _q.setFromAxisAngle(_up, Math.atan2(tx * c.dir, tz * c.dir));
       _m4.compose(_v1.set(x, y, z), _q, _sc.set(1, 1, 1));
-      this.traffic.setMatrixAt(i, _m4);
+      if (this.traffic.instanceColor) this.traffic.getColorAt(i, _c); this.traffic.setMatrixAt(i, this._nearPut(2, _m4, _c) ? _zero : _m4);
     }
     this.traffic.instanceMatrix.needsUpdate = true;
   }
@@ -4179,15 +4169,15 @@ class World3D {
     this.sky.position.copy(this.camera.position);
     this.sky.scale.setScalar(this.camera.far * 0.9);
     this._nearBegin(); for (const L of this.lifts.values()) this._updateLift(L, sdt);
-    this._updateCrowd(sdt); this._nearEnd();
+    this._updateCrowd(sdt);
     this._updatePlaza(dt); this._updateLife(dt); this._updateSun(dt);
     this._updateParking(dt);
     this._updateGroomers(sdt); this._updateGuns(dt);
     this._updateHelicopter(dt);
-    this._updateTraffic(sdt);
+    this._updateTraffic(sdt); this._nearEnd();
     this._updateSmoke(dt);
     if (this.plotMarkers) this.plotMarkers.material.opacity = 0.55 + 0.35 * Math.sin(this.time * 3);
-    if ((this._trN = (this._trN || 0) + 1) % 20 === 1) { const on = SKI_FX.on.value > 0.5, c = this.camera.position; for (const m of this.trees || []) { const b = m.boundingSphere; m.visible = !on || !b || Math.hypot(b.center.x - c.x, b.center.z - c.z) < 800 + b.radius; } }      // posamezne podrobne smreke v daljavi zakrije gozdna masa
+    if ((this._trN = (this._trN || 0) + 1) % 20 === 1) { const on = SKI_FX.on.value > 0.5, c = this.camera.position; for (const m of this.terrainTiles || []) { const b = m.geometry.boundingSphere, far = b.center.distanceTo(c) - b.radius > (on ? 420 : 1100) ? 1 : 0; if (m.geometry.index !== m.userData.ix[far]) m.geometry.setIndex(m.userData.ix[far]); } for (const m of this.trees || []) { const b = m.boundingSphere; m.visible = !on || !b || Math.hypot(b.center.x - c.x, b.center.z - c.z) < 800 + b.radius; } }      // posamezne podrobne smreke v daljavi zakrije gozdna masa
     // FPS (po pravi uri, da počasen telefon ne skrije težave)
     { const now = performance.now(); this._fpsAcc += Math.min(1, (now - (this._fpsLast || now)) / 1000); this._fpsLast = now; }
     this._fpsFrames++;

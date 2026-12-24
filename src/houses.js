@@ -17,7 +17,7 @@ Object.assign(World3D.prototype, {
     };
     /** Mehka snežna odeja: rob se zaobli, površina rahlo valovi. pt(u, v) = točka na strehi, r0/r1 = zaobljen spodnji/zgornji rob */
     const pillow = (pt, LU, LV, r0, r1, H = 0.42) => {
-      const E = Math.min(0.5, LU / 4, LV / 3), cut = (L, a, b) => { const o = []; if (a) o.push(...(rich ? [0, 0.05, 0.18, 0.45, 1] : [0, 0.15, 1]).map((k) => k * E)); else o.push(0); const s = a ? E : 0, e = L - (b ? E : 0), n = Math.max(1, Math.round((e - s) / (rich ? 1.5 : 4))); for (let i = 1; i <= n; i++) o.push(s + ((e - s) * i) / n); if (b) o.push(...(rich ? [0.45, 0.18, 0.05, 0] : [0.15, 0]).map((k) => L - k * E)); return o; };
+      const E = Math.min(0.5, LU / 4, LV / 3), cut = (L, a, b) => { const o = []; if (a) o.push(...(rich ? [0, 0.08, 0.36, 1] : [0, 0.15, 1]).map((k) => k * E)); else o.push(0); const s = a ? E : 0, e = L - (b ? E : 0), n = Math.max(1, Math.round((e - s) / (rich ? 2.6 : 5))); for (let i = 1; i <= n; i++) o.push(s + ((e - s) * i) / n); if (b) o.push(...(rich ? [0.36, 0.08, 0] : [0.15, 0]).map((k) => L - k * E)); return o; };
       const U = cut(LU, 1, 1), V = cut(LV, r0, r1), nu = U.length, e = (d) => { const k = clamp(d / E, 0, 1); return Math.sqrt(1 - (1 - k) * (1 - k)); }, Q = [], N = [];
       for (const v of V) for (const u of U) { const p = pt(u, v), k = e(Math.min(u, LU - u)) * (r0 ? e(v) : 1) * (r1 ? e(LV - v) : 1); p[1] += k * (H + (Math.sin(p[0] * 0.9 + p[2] * 0.4) + Math.sin(p[2] * 1.1 - p[0] * 0.5 + 2)) * 0.045); Q.push(p); }
       const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nv = V.length; let flip = 1;
@@ -138,7 +138,7 @@ Object.assign(World3D.prototype, {
       this.houseObs.push({ x: X, z: Z, r: 1.6 });
     }
     const geo = (P0, N0, C0) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N0, 3)); if (C0) g.setAttribute("color", new THREE.Float32BufferAttribute(C0, 3)); g.computeBoundingSphere(); return g; };
-    const bg = geo(pos, nor, col); bg.setAttribute("aM", new THREE.Float32BufferAttribute(tag, 2)); const body = new THREE.Mesh(bg, this.mats.house); body.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled); body.receiveShadow = true; G.add(body);
+    const bg = geo(pos, nor, col); bg.setAttribute("aM", new THREE.Float32BufferAttribute(tag, 2)); const body = new THREE.Mesh(bg, this.mats.house); body.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled); body.receiveShadow = true; G.add(...cullSplit(body, 60));
     { const P0 = [], N0 = [], W0 = [], rw = mulberry32(77); for (let i = 0; i < win.length; i += 4) { const sd = rw(); W0.push(0, 0, sd, 1, 0, sd, 1, 1, sd, 0, 0, sd, 1, 1, sd, 0, 1, sd); const [A, B, C, D] = win.slice(i, i + 4), ux = B[0] - A[0], uz = B[2] - A[2], l = Math.hypot(ux, uz) || 1; for (const p of [A, B, C, A, C, D]) { P0.push(...p); N0.push(-uz / l, 0, ux / l); } } const pg = geo(P0, N0); pg.setAttribute("aW", new THREE.Float32BufferAttribute(W0, 3)); G.add(new THREE.Mesh(pg, this.mats.pane)); }
     G.name = "houses"; this.root.add(G); void d;
     return spots;

@@ -79,12 +79,12 @@ function skierReal() {
 /** Bližnji ljudje: nekaj podrobnih postav, ki zamenjajo preproste v bližini kamere */
 Object.assign(World3D.prototype, {
   _nearBegin() {
-    if (!this.renderer) return; if (!this._near) { const cap = { 2500: 0, 7000: 16, 14000: 40, 24000: 70 }[this.q.trees] || 16; this._near = [riderReal, skierReal].map((f) => { const m = new THREE.InstancedMesh(f(), this.mats.guest, Math.max(1, cap)); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; m.setColorAt(0, _c.set(0xffffff)); this.scene.add(m); return { m, n: 0, cap }; }); }
+    if (!this.renderer) return; if (!this._near) { const cap = { 2500: 0, 7000: 16, 14000: 40, 24000: 70 }[this.q.trees] || 16; this._near = [riderReal, skierReal, carGeometry].map((f) => { const m = new THREE.InstancedMesh(f(), f === carGeometry ? this.mats.vc : this.mats.guest, Math.max(1, cap)); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; m.setColorAt(0, _c.set(0xffffff)); this.scene.add(m); return { m, n: 0, cap }; }); }
     for (const q of this._near) q.n = 0;
   },
   /** true: narisan podrobno, preprosti naj izgine */
   _nearPut(kind, M, col) {
-    const q = this._near && this._near[kind]; if (!q || q.n >= q.cap) return false; const e = M.elements, c = this.camera.position; if ((e[12] - c.x) ** 2 + (e[13] - c.y) ** 2 + (e[14] - c.z) ** 2 > (this.skiFocus ? 3000 : 2200)) return false;
+    const q = this._near && this._near[kind]; if (!q || q.n >= q.cap) return false; const e = M.elements, c = this.camera.position; if ((e[12] - c.x) ** 2 + (e[13] - c.y) ** 2 + (e[14] - c.z) ** 2 > (kind === 2 ? 14000 : this.skiFocus ? 3000 : 2200)) return false;
     q.m.setMatrixAt(q.n, M); q.m.setColorAt(q.n++, col); return true;
   },
   _nearEnd() { if (this._near) for (const q of this._near) { q.m.count = q.n; q.m.visible = q.n > 0; if (q.n) { q.m.instanceMatrix.needsUpdate = true; q.m.instanceColor.needsUpdate = true; } } }

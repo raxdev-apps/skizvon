@@ -112,6 +112,14 @@ function workerGeo() {
   const hue = (g, m) => { const c = g.attributes.color, k = new THREE.Color(); for (const [from, to] of m) { const f = new THREE.Color(from); k.set(to); for (let i = 0; i < c.count; i++) if (Math.abs(c.getX(i) - f.r) + Math.abs(c.getY(i) - f.g) + Math.abs(c.getZ(i) - f.b) < 0.004) c.setXYZ(i, k.r, k.g, k.b); } return g; };
   const g = mergeGeos([hue(guestGeo(1, 0.7), [[GC.white, 0xe8601a], [GC.trim, 0xe4ec5a], [GC.pants, 0x2b3a4a]]), hue(headGeo(false, 0.7, true), [[GC.helm, 0xf2c21e]])]); g.scale(1.02, 1.02, 1.02); return g;
 }
+/** Avto za daljavo */
+const carLite = () => { const g = mergeGeos([PM(18, P(Box(1.8, 0.62, 4.3), 0xffffff, 0, 0.62, 0)), PM(17, P(Box(1.6, 0.52, 2.5), 0x1a2029, 0, 1.18, -0.5)), PM(18, P(Box(1.5, 0.07, 1.9), 0xffffff, 0, 1.47, -0.6)), PM(14, P(Box(1.86, 0.4, 0.62), 0x141619, 0, 0.32, 1.34)), PM(14, P(Box(1.86, 0.4, 0.62), 0x141619, 0, 0.32, -1.32))]); return g; };
+/** Velik kos razreži na polja, da se zunaj vidnega polja ne riše (neindeksirana ali indeksirana geometrija, isti podatki) */
+function cullSplit(mesh, cell) {
+  const g = mesh.geometry, p = g.attributes.position, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.count, B = new Map(); for (let i = 0; i < n; i += 3) { const a = ix ? ix[i] : i, k = Math.floor(p.getX(a) / cell) + "," + Math.floor(p.getZ(a) / cell); let l = B.get(k); if (!l) B.set(k, (l = [])); if (ix) l.push(ix[i], ix[i + 1], ix[i + 2]); else l.push(i, i + 1, i + 2); }
+  const out = []; for (const l of B.values()) { const q = new THREE.BufferGeometry(); for (const a in g.attributes) q.setAttribute(a, g.attributes[a]); q.setIndex(l); const b = new THREE.Box3(), v = new THREE.Vector3(); for (const i of l) b.expandByPoint(v.fromBufferAttribute(p, i)); q.boundingBox = b; q.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(q, mesh.material); m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; m.renderOrder = mesh.renderOrder; out.push(m); }
+  return out;
+}
 /** Karavan: zožena streha, zaobljen nos, steklo, platišča, luči; belo pobarva barva primerka */
 function carGeometry() {
   const W = 0xffffff, D = 0x16191d, a = [];

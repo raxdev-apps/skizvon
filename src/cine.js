@@ -40,9 +40,15 @@ class ContactPass {
   dispose() { this.a.dispose(); this.b.dispose(); for (const m of [this.mA, this.mB, this.mC]) m.dispose(); this.mesh.geometry.dispose(); }
 }
 /** Ostrenje pred preslikavo tonov, po njej rahel kontrast, hladne sence, topla svetloba, vinjeta in zrno proti pasovom */
-function filmic(out) {
-  const m = out.material; const px = { value: new THREE.Vector2(0.001, 0.001) }; m.uniforms.uPx = px; out.setSize = (w, h) => px.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); m.fragmentShader = m.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse; uniform vec2 uPx;").replace("gl_FragColor = texture2D( tDiffuse, vUv );", `gl_FragColor = texture2D( tDiffuse, vUv );
-      { vec2 e = uPx; vec3 c = gl_FragColor.rgb, a = texture2D(tDiffuse, vUv + vec2(e.x, 0.0)).rgb, b = texture2D(tDiffuse, vUv - vec2(e.x, 0.0)).rgb, d = texture2D(tDiffuse, vUv + vec2(0.0, e.y)).rgb, f = texture2D(tDiffuse, vUv - vec2(0.0, e.y)).rgb;
+function filmic(out, aa) {
+  const m = out.material; const px = { value: new THREE.Vector2(0.001, 0.001) }; m.uniforms.uPx = px; m.uniforms.uAA = { value: aa ? 1 : 0 }; out.setSize = (w, h) => px.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); m.fragmentShader = m.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uAA;").replace("gl_FragColor = texture2D( tDiffuse, vUv );", `gl_FragColor = texture2D( tDiffuse, vUv );
+      if (uAA > 0.5) {      // glajenje robov brez večkratnega vzorčenja (po zamisli FXAA)
+        vec2 e = uPx; vec3 c = gl_FragColor.rgb, n0 = texture2D(tDiffuse, vUv + vec2(-0.5, -0.5) * e).rgb, n1 = texture2D(tDiffuse, vUv + vec2(0.5, -0.5) * e).rgb, n2 = texture2D(tDiffuse, vUv + vec2(-0.5, 0.5) * e).rgb, n3 = texture2D(tDiffuse, vUv + vec2(0.5, 0.5) * e).rgb;
+        #define LM(q) (dot(q, vec3(0.299, 0.587, 0.114)) / (0.35 + dot(q, vec3(0.299, 0.587, 0.114))))
+        float a = LM(n0), b = LM(n1), d = LM(n2), f = LM(n3), m = LM(c), lo = min(m, min(min(a, b), min(d, f))), hi = max(m, max(max(a, b), max(d, f)));
+        if (hi - lo > max(0.02, hi * 0.07)) { vec2 g = vec2(-((a + b) - (d + f)), (a + d) - (b + f)); float k = 1.0 / (min(abs(g.x), abs(g.y)) + max((a + b + d + f) * 0.03, 0.008)); g = clamp(g * k, -6.0, 6.0) * e;
+          vec3 A = 0.5 * (texture2D(tDiffuse, vUv - g / 6.0).rgb + texture2D(tDiffuse, vUv + g / 6.0).rgb), B = A * 0.5 + 0.25 * (texture2D(tDiffuse, vUv - g * 0.5).rgb + texture2D(tDiffuse, vUv + g * 0.5).rgb); float l = LM(B); gl_FragColor.rgb = l < lo || l > hi ? A : B; } }
+      else { vec2 e = uPx; vec3 c = gl_FragColor.rgb, a = texture2D(tDiffuse, vUv + vec2(e.x, 0.0)).rgb, b = texture2D(tDiffuse, vUv - vec2(e.x, 0.0)).rgb, d = texture2D(tDiffuse, vUv + vec2(0.0, e.y)).rgb, f = texture2D(tDiffuse, vUv - vec2(0.0, e.y)).rgb;
         gl_FragColor.rgb = clamp(c + (c - (a + b + d + f) * 0.25) * 0.55, min(c, min(min(a, b), min(d, f))), max(c, max(max(a, b), max(d, f)))); }`);
   const i = m.fragmentShader.lastIndexOf("}"); m.fragmentShader = m.fragmentShader.slice(0, i) + `
       { vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.07); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); c += mix(vec3(-0.004, 0.002, 0.014), vec3(0.010, 0.003, -0.010), smoothstep(0.1, 0.9, l)) * (1.0 - abs(l - 0.5));
