@@ -2791,7 +2791,7 @@ class World3D {
             _v3.set(lat, -L.hang + 0.05, 0.1).applyQuaternion(_q);
             _m4.compose(_v1.set(x + _v3.x, y + _v3.y, z + _v3.z), _q, _sc.set(1, 1, 1));
           }
-          if (this._near && this._near[0].cap) { L.riders.getColorAt(ri, _c); if (this._nearPut(cb.type === "tbar" ? 1 : 0, _m4, _c)) { L.riders.setMatrixAt(ri, _zero); continue; } }
+          if (this._near && this._near[0].cap) { L.riders.getColorAt(ri, _c); if (this._nearPut(cb.type === "tbar" ? 3 : 0, _m4, _c, ri)) { L.riders.setMatrixAt(ri, _zero); continue; } }
           L.riders.setMatrixAt(ri, _m4);
         }
       }
@@ -2815,7 +2815,7 @@ class World3D {
         const bob = Math.abs(Math.sin(this.time * 2.2 + sl.phase)) * 0.04;
         const shuffle = L.running ? Math.sin(this.time * 0.9 + sl.phase) * 0.12 : 0;
         _m4.compose(_v1.set(sl.x + L.dir.x * shuffle, sl.y + bob, sl.z + L.dir.z * shuffle), _q.setFromAxisAngle(_up, sl.yaw), _sc.set(1, 1, 1));
-        if (q.mesh.instanceColor) q.mesh.getColorAt(i, _c); else _c.set(0xffffff); q.mesh.setMatrixAt(i, this._nearPut(1, _m4, _c) ? _zero : _m4);
+        if (q.mesh.instanceColor) q.mesh.getColorAt(i, _c); else _c.set(0xffffff); q.mesh.setMatrixAt(i, this._nearPut(3, _m4, _c, i) ? _zero : _m4);
       }
       q.mesh.instanceMatrix.needsUpdate = true;
     }
@@ -3338,7 +3338,7 @@ class World3D {
       const lean = -Math.cos(this.time * sk.freq * 6.28 + sk.phase) * 0.35;
       _q.setFromEuler(_e.set(0.12, yaw, lean, "YXZ"));
       _m4.compose(_v1.set(x, gy(x, z) + 0.05, z), _q, _sc.set(1, 1, 1));
-      C.mesh.getColorAt(i, _c); C.mesh.setMatrixAt(i, this._nearPut(1, _m4, _c) ? _zero : _m4);
+      C.mesh.getColorAt(i, _c); C.mesh.setMatrixAt(i, this._nearPut(1, _m4, _c, i, this.time * sk.freq * 12.56 + sk.phase * 2) ? _zero : _m4);
       // pršec pri hitrem zavijanju
       if (Math.abs(carve) > 0.97 && Math.random() < 0.08 && this.spray) {
         this.spray.emit(x, gy(x, z) + 0.3, z, (Math.random() - 0.5) * 2, 1.2, (Math.random() - 0.5) * 2, 0.7, 0.35, 0.8, 0.6, 3);

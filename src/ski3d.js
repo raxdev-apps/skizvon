@@ -1565,7 +1565,7 @@ class SkiMode {
     dt = Math.min(dt, 0.25);   // čas teče enako hitro tudi pri nizkem številu sličic
     const I = this.input, inp = I.read();
     if (this.state === "rescue" && I.mapPressed) I.mapPressed = false;
-    if (I.exitPressed) { I.exitPressed = false; this.stop(); return; }
+    if (I.exitPressed) { I.exitPressed = false; if (this.opts.onPause && this.opts.onPause()) return; this.stop(); return; }
     if (I.mapPressed) { I.mapPressed = false; if (!this.race && this.opts.onMap) { this.opts.onMap(); return; } }
     if (I.rewindPressed) { I.rewindPressed = false; if (!this.sar || this.sar.phase === "go") this.rewind(); }
     if (I.camPressed) { I.camPressed = false; this.cycleCamera(); }
@@ -1613,7 +1613,7 @@ class SkiMode {
     if (this.tracks) this.tracks.flush(this.pos.x, this.pos.z);
     { const N = this.world.night || 0, nr = this.live ? 65 : 0; if (this._bib !== nr) { this._bib = nr; this.skier.race(nr); } if (this.envT) this.skier.env(this.envT, lerp(0.62, 0.05, N)); if (this.race && this.race.gm) { this.race.gm.tick(dt); this.race.gm.t.uE.value = lerp(1, 0.3, N); } this.snowFx.material.uniforms.uBright.value = lerp(1.16, 0.4, N); }
     this.snowFx.update(dt, 0.4, 0.2);
-    if (this.state === "eat") this._eatPose(); this.skier.flesh();
+    if (this.state === "eat") this._eatPose(); if (this.world.peopleAB && !this.skier.hasReal) this.skier.real(this.world.peopleAB); this.skier.flesh();
     if (this.state === "eat") { this._eatCam(dt); } else if (this.state === "rescue") this._rescueCam(dt); else { this._updateCamera(dt); if (this.fin) this._finCam(dt); }
     this.air.update(this.world.camera, this.vel, this.state === "run" ? 0.85 * clamp((this.vel.length() - 4) / 11, 0, 1) : 0);
     this.rush.update(this, dt);
@@ -2053,14 +2053,14 @@ class SkiMode {
         if (r.gm && this.pos.y - this._groundY(pos.x, pos.z) < 1.6) for (const q of [-1, 1]) if (l * q > g.half - 0.65 && l * q < g.half + 1.7) r.gm.hit(g.x + g.nx * g.half * q, g.z + g.nz * g.half * q, this.yaw);
         const i = r.next++;
         if (Math.abs(l) <= g.half + 0.3) {
-          r.passed++;
+          r.passed++; (r.res = r.res || [])[i] = 1;
           r.splits[i] = r.t + this.penalty;
           const b = r.best && r.best[i], dl = b ? r.splits[i] - b : 0;
           this._float(b ? `${dl <= 0 ? "−" : "+"}${Math.abs(dl).toFixed(2)}` : `${r.passed}/${this.course.gates.length}`, b && dl > 0 ? "bad" : "good");
           this._addScore(TRICKS.gate.points, null, "gate");
           if (this.opts.onCue) this.opts.onCue("gate");
         } else {
-          r.missed++;
+          r.missed++; (r.res = r.res || [])[i] = 0;
           this.penalty += 2;
           this._breakCombo();
           this._float(t("ski.missed", { n: r.missed }), "bad");
@@ -2522,10 +2522,7 @@ class SkiMode {
     const r = this.race, f = (s) => `${s.toFixed(1).replace(".", ",")} s`;
     H.hud.classList.toggle("racing", !!r);
     if (r) {
-      if (!H.stats._r) { H.stats.innerHTML = `<div><small>${t("ski.gates")}</small><b></b></div><div><small>${t("ski.gold")}</small><b></b></div><div><small>${t("ski.time")}</small><b></b></div>`; H.stats._r = H.stats.querySelectorAll("b"); }
-      this._text(H.stats._r[0], `${r.next}/${this.course.gates.length}`);
-      this._text(H.stats._r[1], f(r.ref));
-      this._text(H.stats._r[2], f(r.t + this.penalty));
+      if (this.opts.raceTick) this.opts.raceTick(this, H.stats, r, dt);
     }
     this._text(H.speed, String(Math.round(this.vel.length() * 3.6)));
     // žičnica

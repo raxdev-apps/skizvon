@@ -198,6 +198,12 @@ Object.assign(World3D.prototype, {
     return d > reach * 7 ? 0 : (1 / (1 + k * k)) * (1 - smoothstep(reach * 4.5, reach * 7, d)) * Math.min(1, this.partyK() * 1.3) * [0.6, 0.75, 1, 1][this.plaza.level - 1];
   },
 
+  /** Množica na dogodku: bližnji so pravi ljudje, true = preprosti naj izgine */
+  _crowdPut(w, i, act, ph, y = w.y) {
+    if (!this.people) return false; const c = this.camera.position, d = (w.x - c.x) ** 2 + (w.y - c.y) ** 2 + (w.z - c.z) ** 2; if (d > (this._lite ? 3000 : 9000)) return false; if (this.skiFocus && d < 9) return true;
+    if (!w.look) w.look = peopleLook(mulberry32(i * 631 + 77)); return this.people.put(w.x, y, w.z, w.a + Math.sin(this.time * 0.6 + w.ph) * 0.2, act, ph, 0.5 + 0.5 * (w.j || 0.6), w.look, w.h);
+  },
+
   /** Gostje kot pravi ljudje: klepet, pijača, ples, sedenje */
   _realPlaza(p, n, K, T) {
     const beat = T * Math.PI * (128 / 60), cam = this.camera.position;
@@ -214,7 +220,7 @@ Object.assign(World3D.prototype, {
     const want = Math.round(p.who.length * clamp(K, 0, 1) * clamp((this.sunK ? 0.8 : this.skiFocus ? 0.55 : 0.12) + this.guests / 260, 0, 1));
     p.n = p.n === undefined ? want : p.n + clamp(want - p.n, -dt * 14, dt * 14);
     const n = Math.max(0, Math.round(p.n)), real = this.people && this.q.trees > 2500 && dist < (this._lite ? 150 : 260); for (const q of p.sets) q.b.visible = q.h.visible = !real && q.n > 0 && dist < 3200;
-    if (this.people) { this.people.begin(cam0, this._lite); if (real) this._realPlaza(p, n, K, T); this.people.end(); if (real) p._n = -1; }
+    if (real) { this._realPlaza(p, n, K, T); p._n = -1; }
     p._t = (p._t || 0) + dt;
     if (!real && n && (p._n !== n || (dist < 520 && p._t > (dist < 160 ? 0 : 0.05)))) {
       p._t = 0; p._n = n; for (const q of p.sets) q.n = 0; const beat = T * Math.PI * 2 * (128 / 60);

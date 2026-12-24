@@ -1774,13 +1774,12 @@ function openStoryModal(id = sim.state.currentResort) {
   const goals = sim.getGoals(id);
   const done = sim.state.chapters[id] && sim.state.chapters[id].done;
   const html = `
-    <h2>${esc(t("ui.chapterIntro", { no: r.chapter.no }))}: ${esc(Lx(r.chapter.title))}</h2>
-    <p style="text-align:left">${esc(Lx(r.chapter.intro))}</p>
-    <h3 class="section-title">${esc(t("ui.goals"))}</h3>
-    <ul style="list-style:none;text-align:left;display:grid;gap:6px">
-      ${goals.map((g) => `<li style="display:flex;justify-content:space-between;gap:8px"><span>${g.done ? "✅" : "⬜"} ${esc(g.text)}</span><b style="color:var(--c-ink-3)">${g.current === null ? "—" : esc(typeof g.current === "number" && g.type === "resortValue" ? fmtMoney(g.current, true) : fmtNumber(g.current || 0, g.type === "slopeLengthKm" ? 1 : 0))}</b></li>`).join("")}
+    <div class="chp"><small>${esc(t("ui.chapterIntro", { no: r.chapter.no }))}</small><h2>${esc(Lx(r.chapter.title))}</h2><p>${esc(Lx(r.chapter.intro))}</p></div>
+    <h3 class="chh">${esc(t("ui.goals"))}</h3>
+    <ul class="chg">
+      ${goals.map((g) => { const n = typeof g.current === "number", f = (x) => (g.type === "resortValue" ? fmtMoney(x, true) : fmtNumber(x || 0, g.type === "slopeLengthKm" ? 1 : 0)), T = typeof g.target === "number" ? g.target : 0, k = g.done ? 1 : T > 0 && n ? clamp((g.current || 0) / T, 0, 1) : 0; return `<li class="${g.done ? "ok" : ""}"><i><svg viewBox="0 0 24 24"><path d="m5.500 12.500 4.200 4.200 8.800-9.400"/></svg></i><span>${esc(g.text)}</span><b>${g.current === null ? "" : T > 1 ? `${esc(f(Math.min(g.current, T)))} / ${esc(f(T))}` : ""}</b>${T > 1 && !g.done ? `<u><s style="width:${(k * 100).toFixed(0)}%"></s></u>` : ""}</li>`; }).join("")}
     </ul>
-    <p class="field-hint">${esc(t("ui.reward"))}: <b style="color:var(--c-gold-2)">${fmtMoney(r.chapter.reward.money)}</b> · ${fmtNumber(r.chapter.reward.xp)} XP${done ? " · ✓" : ""}</p>
+    <p class="chr"><span>${esc(t("ui.reward"))}</span><b>${fmtMoney(r.chapter.reward.money)}</b><b>${fmtNumber(r.chapter.reward.xp)} XP</b></p>
     <div class="modal-actions" style="grid-template-columns:1fr;margin-top:14px">
       <button class="btn btn-gold" data-act="close">${esc(t("story.continue"))}</button>
     </div>`;
@@ -2385,7 +2384,7 @@ function openSettings() {
   setText($("setVolumeOut"), `${s.volume} %`);
   injectSaveUI();
   renderSlots();
-  $("settingsModal").classList.remove("hidden");
+  settingsTabs(); $("settingsModal").classList.remove("hidden");
 }
 
 function closeSettings() {
@@ -2886,7 +2885,7 @@ async function boot() {
     return;
   }
   ski = new SkiMode(world, sim, {
-    colors: rxGear, snowSet: () => S.snowSet, onExit: onSkiExit, onResult: onSkiResult, onMap: () => openSkiChooser(),
+    colors: rxGear, snowSet: () => S.snowSet, onExit: onSkiExit, onResult: onSkiResult, onMap: () => openSkiChooser(), onPause: () => skiPause(), raceTick: raceHud,
     onLive, liveGo: () => lv("go"),
     onSar: (n) => { audio.play("fanfare"); setTimeout(() => audio.play("cash"), 500); return rxSar(n); },
     onTour, onGroom: (r) => { audio.play("fanfare"); if (r.pay) setTimeout(() => audio.play("cash"), 500); return r.pay ? rxCat(r.stars) : 0; }, onCatSki: (id) => { ski._teardown(true); ski.tour = null; ski.at = null; enterSki(id); },

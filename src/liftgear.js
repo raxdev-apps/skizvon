@@ -76,6 +76,15 @@ function skierReal() {
   const k = []; for (const s of [-1, 1]) k.push(PM(10, P(Box(0.085, 0.018, 1.5), 0x22262c, s * 0.14, 0.012, 0.08)), PM(10, P(Box(0.085, 0.018, 0.2), 0x22262c, s * 0.14, 0.045, 0.91, -0.35)), PM(10, P(Box(0.07, 0.04, 0.32), 0x5b6573, s * 0.14, 0.04, 0.02)), pipe([[s * 0.36, 0.86, 0.4], [s * 0.42, 0.18, -0.25]], 0.009, 0x9aa0a8, 5));
   const g = mergeGeos([b, h, ...k]); g.userData.guest = true; return g;
 }
+/** Smuči in palice k pravim ljudem: na sedežnici ali na snegu */
+function skiGear(sit, run) {
+  const k = [], C = [0x22262c, 0xd9dde2, 0x5b6573];
+  for (const s of [-1, 1]) { const z = sit ? 0.47 : 0.02, Y = sit ? -0.5 : 0, g = mergeGeos([PM(10, P(Box(0.082, 0.016, 1.42), C[0], 0, 0.008, 0.06)), PM(10, P(Box(0.05, 0.004, 1.2), 0xc23a2a, 0, 0.018, 0.02)), PM(10, P(Box(0.08, 0.016, 0.2), C[0], 0, 0.034, 0.845, -0.32)), PM(10, P(Box(0.07, 0.03, 0.36), C[2], 0, 0.03, 0.02)), PM(10, P(Box(0.098, 0.13, 0.27), 0x2a2f36, 0, 0.09, 0.0)), PM(10, P(Cyl(0.062, 0.058, 0.2, 10), 0x2a2f36, 0, 0.2, -0.045))]); if (sit) g.rotateX(0.1); g.translate(s * 0.125, Y, z); k.push(g); }
+  for (const s of [-1, 1]) k.push(sit ? pipe([[s * 0.2, 0.44, 0.44], [s * 0.21, -0.6, 0.52]], 0.008, 0x9aa0a8, 5) : run ? pipe([[s * 0.32, 0.9, 0.5], [s * 0.42, 0.26, -0.36]], 0.008, 0x9aa0a8, 5) : pipe([[s * 0.25, 1.14, 0.37], [s * 0.3, 0.02, 0.34]], 0.008, 0x9aa0a8, 5)); return mergeGeos(k);
+}
+const REAL_LOOK = new Map();
+/** Stalen videz osebe iz barve bunde in številke */
+function realLook(hex, id, work) { const k = (id % 64) * 16777216 * 2 + hex + (work ? 16777216 : 0); let l = REAL_LOOK.get(k); if (!l) { l = peopleLook(mulberry32(hex * 7 + (id % 64) * 911 + 5)); { const c = new THREE.Color(hex), g = c.r * 0.35 + c.g * 0.5 + c.b * 0.15; if (!work) c.lerp(new THREE.Color(g, g, g * 1.08), 0.55).multiplyScalar(0.82); l.top = c; } l.bits = (l.bits | PBIT.gloves | PBIT.helmet) & ~(PBIT.beanie | PBIT.pack | PBIT.cap | PBIT.hat); if (work) { l.bits = (l.bits | PBIT.belt) & ~PBIT.shades; l.low = new THREE.Color(0x26323f); l.pat = 8; } else l.bits |= PBIT.shades; if (l.style > 12) l.style = 14; REAL_LOOK.set(k, l); } return l; }
 /** Barva avta samo na laku; luči, gume, platišča in tablice ohranijo svojo */
 function carPaintMat(vc) {
   const m = vc.clone(); m.onBeforeCompile = (sh, r) => { vc.onBeforeCompile(sh, r); sh.vertexShader = sh.vertexShader.replace("#include <color_vertex>", `#include <color_vertex>
@@ -86,13 +95,24 @@ function carPaintMat(vc) {
 /** Bližnji ljudje: nekaj podrobnih postav, ki zamenjajo preproste v bližini kamere */
 Object.assign(World3D.prototype, {
   _nearBegin() {
-    if (!this.renderer) return; if (!this._near) { const cap = { 2500: 0, 7000: 16, 14000: 40, 24000: 70 }[this.q.trees] || 16; this._near = [riderReal, skierReal, carGeometry].map((f) => { const m = new THREE.InstancedMesh(f(), f === carGeometry ? carPaintMat(this.mats.vc) : this.mats.guest, Math.max(1, cap)); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; m.setColorAt(0, _c.set(0xffffff)); this.scene.add(m); return { m, n: 0, cap }; }); }
+    if (!this.renderer) return; if (this.people) { this.people.begin(this.camera, this._lite); if (!this._gear) { const cap = this.q.trees <= 7000 ? 40 : 90; this._gear = [skiGear(true), skiGear(false, true), skiGear(false)].map((g) => { const m = new THREE.InstancedMesh(g, this.mats.vc, cap); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; this.scene.add(m); return { m, n: 0, cap }; }); } for (const q of this._gear) q.n = 0; }
+    if (!this._near) { const cap = { 2500: 0, 7000: 16, 14000: 40, 24000: 70 }[this.q.trees] || 16; this._near = [riderReal, skierReal, carGeometry].map((f) => { const m = new THREE.InstancedMesh(f(), f === carGeometry ? carPaintMat(this.mats.vc) : this.mats.guest, Math.max(1, cap)); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; m.setColorAt(0, _c.set(0xffffff)); this.scene.add(m); return { m, n: 0, cap }; }); }
     for (const q of this._near) q.n = 0;
   },
   /** true: narisan podrobno, preprosti naj izgine */
-  _nearPut(kind, M, col) {
+  _nearPut(kind, M, col, id = 0, ph = 0) {
+    if (kind !== 2 && this.people) {
+      const e = M.elements, c = this.camera.position, d = (e[12] - c.x) ** 2 + (e[13] - c.y) ** 2 + (e[14] - c.z) ** 2, q = this._gear[kind === 3 ? 2 : kind]; if (d > (this._lite ? 2600 : 6400) || q.n >= q.cap) return false;
+      const L = realLook(col.getHex(), id), y = e[13] - (kind ? 0 : 0.5), a = kind === 0 ? PACT.chair : kind === 3 ? PACT.queue : PACT.ski; if (d < 6 && this.skiFocus && kind) return true;
+      if (!this.people.put(e[12] - e[8] * (kind === 1 ? 0.1 : 0), y, e[14] - e[10] * (kind === 1 ? 0.1 : 0), Math.atan2(e[8], e[10]), a, kind === 1 ? ph : this.time + id * 3.7, 1, L, 1, kind === 1 ? Math.asin(clamp(e[1], -0.6, 0.6)) : 0)) return false; q.m.setMatrixAt(q.n++, M); return true;
+    }
+    if (kind === 3) kind = 1;
     const q = this._near && this._near[kind]; if (!q || q.n >= q.cap) return false; const e = M.elements, c = this.camera.position; if ((e[12] - c.x) ** 2 + (e[13] - c.y) ** 2 + (e[14] - c.z) ** 2 > (kind === 2 ? 14000 : this.skiFocus ? 3000 : 2200)) return false;
     q.m.setMatrixAt(q.n, M); q.m.setColorAt(q.n++, col); return true;
   },
-  _nearEnd() { if (this._near) for (const q of this._near) { q.m.count = q.n; q.m.visible = q.n > 0; if (q.n) { q.m.instanceMatrix.needsUpdate = true; q.m.instanceColor.needsUpdate = true; } } }
+  /** Delavci na gradbišču */
+  _nearWorkers() {
+    if (!this.people || !this.sites) return; const c = this.camera.position; for (const S of this.sites.values()) for (const s of S.sites) s.men.forEach((m, i) => { const e = m.matrixWorld.elements, d = (e[12] - c.x) ** 2 + (e[13] - c.y) ** 2 + (e[14] - c.z) ** 2, wk = m.userData.a !== undefined && i % 2 === 0; m.visible = !(d < (this._lite ? 2600 : 8000) && this.people.put(e[12], e[13], e[14], Math.atan2(e[8], e[10]), wk ? PACT.walk : PACT.work, this.time * (wk ? 5.2 : 2.6) + i, wk ? 0.8 : 1, realLook(i % 3 ? 0xe8601a : 0xd6dc2a, i, true), 1.02)); });
+  },
+  _nearEnd() { this._nearWorkers(); if (this.people) { this.people.end(); if (this._gear) for (const q of this._gear) { q.m.count = q.n; q.m.visible = q.n > 0; if (q.n) q.m.instanceMatrix.needsUpdate = true; } } if (this._near) for (const q of this._near) { q.m.count = q.n; q.m.visible = q.n > 0; if (q.n) { q.m.instanceMatrix.needsUpdate = true; q.m.instanceColor.needsUpdate = true; } } }
 });

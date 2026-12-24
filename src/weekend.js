@@ -29,9 +29,9 @@ Object.assign(World3D.prototype, {
     this.root.add(G); this._sun = { g: G, k, pl, who, a, b, dj, t: 1 };
   },
   _updateSun(dt) {
-    const Q = this._sun; if (!Q) return; const cam = this.camera.position, D = Math.hypot(cam.x - PLZ.x, cam.z - PLZ.z); Q.a.visible = Q.b.visible = D < 1100; Q.t += dt; if (D > 700 || Q.t < 0.04) return; Q.t = 0;
+    const Q = this._sun; if (!Q) return; const cam = this.camera.position, D = Math.hypot(cam.x - PLZ.x, cam.z - PLZ.z); Q.a.visible = Q.b.visible = D < 1100; Q.t += dt; if (D > 700 || (Q.t < 0.04 && !(this.people && D < 160))) return; Q.t = 0;
     const T = this.time, beat = T * 2.133;
-    Q.who.forEach((w, i) => { const j = Math.abs(Math.sin(beat * Math.PI / 2 + (i % 4 ? 0 : 0.6))) * 0.26 * w.j; _q.setFromEuler(_e.set(0, w.a + Math.sin(T * 0.6 + w.ph) * 0.3, Math.sin(beat * Math.PI / 2 + w.ph) * 0.12, "YXZ")); _m4.compose(_v1.set(w.x, w.y + j, w.z), _q, _sc.setScalar(this.skiFocus && Math.hypot(w.x - cam.x, w.z - cam.z) < 3.5 ? 0.0001 : w.h)); Q.a.setMatrixAt(i, _m4); Q.b.setMatrixAt(i, _m4); });
+    Q.who.forEach((w, i) => { if (this._crowdPut(w, i, PACT.dance, beat * Math.PI / 2 + w.ph * 0.2)) { Q.a.setMatrixAt(i, _zero); Q.b.setMatrixAt(i, _zero); return; } const j = Math.abs(Math.sin(beat * Math.PI / 2 + (i % 4 ? 0 : 0.6))) * 0.26 * w.j; _q.setFromEuler(_e.set(0, w.a + Math.sin(T * 0.6 + w.ph) * 0.3, Math.sin(beat * Math.PI / 2 + w.ph) * 0.12, "YXZ")); _m4.compose(_v1.set(w.x, w.y + j, w.z), _q, _sc.setScalar(this.skiFocus && Math.hypot(w.x - cam.x, w.z - cam.z) < 3.5 ? 0.0001 : w.h)); Q.a.setMatrixAt(i, _m4); Q.b.setMatrixAt(i, _m4); });
     Q.a.instanceMatrix.needsUpdate = Q.b.instanceMatrix.needsUpdate = true; Q.dj.rotation.z = Math.sin(beat * Math.PI) * 0.08; Q.dj.rotation.x = Math.abs(Math.sin(beat * Math.PI)) * 0.1;
   }
 });

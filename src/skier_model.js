@@ -137,14 +137,15 @@ function buildSkier(colors = {}) {
     tubes.push(tube); legs.push({ thigh, shin, s, tube });
   }
   const pelvis = new THREE.Group(); inner.add(pelvis); const torso = new THREE.Group(); torso.position.y = 0.06; pelvis.add(torso);
-  mesh(merge([pc(cap(0.107, 0.1), C.pants, 0, -0.01, -0.012, 0, 0, Math.PI / 2, 1, 1, 1.06), pc(new THREE.SphereGeometry(0.108, 14, 10), C.pants, 0.062, -0.04, -0.045), pc(new THREE.SphereGeometry(0.108, 14, 10), C.pants, -0.062, -0.04, -0.045)]), M.soft, pelvis);
+  const seat0 = mesh(merge([pc(cap(0.107, 0.1), C.pants, 0, -0.01, -0.012, 0, 0, Math.PI / 2, 1, 1, 1.06), pc(new THREE.SphereGeometry(0.108, 14, 10), C.pants, 0.062, -0.04, -0.045), pc(new THREE.SphereGeometry(0.108, 14, 10), C.pants, -0.062, -0.04, -0.045)]), M.soft, pelvis);
   const trunk = new SoftTube([[0, 0.172, 0.136, -0.012], [0.05, 0.181, 0.146, -0.008], [0.2, 0.172, 0.136], [0.36, 0.158, 0.12], [0.55, 0.174, 0.13, 0.004], [0.72, 0.19, 0.133, 0.004], [0.83, 0.18, 0.12, -0.004], [0.91, 0.118, 0.094, -0.004], [0.96, 0.074, 0.074, 0.006], [1, 0.068, 0.068, 0.012]], M.torso, inner, { rings: 30, segs: 26, w: 0.2, fold: 0.008, wr: 0.0045, seed: 9, flip: true });
 
   /* --- glava: čelada z odprtinami in brisalcem, očala s trakom, obraz, tunel --- */
   const head = new THREE.Group(); head.position.set(0, 0.63, 0.03); torso.add(head); const H = C.helmet, K = 0x181c22, sph = (r, a = 22, b = 14, ...q) => new THREE.SphereGeometry(r, a, b, ...q);
   mesh(merge([pc(sph(0.134, 26, 14, 0, TAU, 0, Math.PI * 0.56), H, 0, 0.018, -0.008, -0.06, 0, 0, 0.94, 1.04, 1.1), pc(sph(0.129, 20, 12, Math.PI * 0.86, Math.PI * 1.28, Math.PI * 0.44, Math.PI * 0.34), H, 0, 0.012, -0.012, 0, 0, 0, 0.96, 1.08, 1.06), ...[1, -1].flatMap((s) => [pc(cap(0.034, 0.05), H, s * 0.104, -0.05, 0.004, 0.12, 0, s * 0.08, 0.72, 1, 1.2), pc(box(0.012, 0.03, 0.05), K, s * 0.128, -0.05, 0.004)]),
     pc(new THREE.TorusGeometry(0.128, 0.0055, 6, 30), K, 0, 0.004, -0.006, Math.PI / 2 - 0.06, 0, 0, 0.955, 1.11, 1), ...[-0.055, 0, 0.055].flatMap((x) => [pc(box(0.017, 0.008, 0.055, 0.003), K, x, 0.152 - Math.abs(x) * 0.35, 0.03, 0.26), pc(box(0.017, 0.008, 0.055, 0.003), K, x, 0.141 - Math.abs(x) * 0.35, -0.07, -0.48)]), pc(new THREE.TorusGeometry(0.1405, 0.006, 6, 30, Math.PI * 0.86), C.jacket, 0, 0.018, -0.008, 0, Math.PI / 2, 0, 1.06, 1.0, 2.2), pc(new THREE.TorusGeometry(0.139, 0.004, 6, 30, Math.PI * 0.8), C.jacket2, 0.03, 0.016, -0.01, 0, Math.PI / 2, 0, 1.05, 0.985, 1.6)]), M.hard, head);
-  mesh(merge([pc(sph(0.1, 16, 12), 0xdba883, 0, -0.022, 0.014, 0, 0, 0, 0.92, 1.1, 1), pc(cap(0.014, 0.022), 0xd59f79, 0, -0.045, 0.116, 0.35), pc(cap(0.068, 0.03), C.jacket2, 0, -0.112, 0.014, 0.2, 0, 0, 1.02, 1, 1.12), pc(sph(0.076, 16, 10), C.jacket2, 0, -0.082, 0.042, 0, 0, 0, 0.98, 0.72, 0.95),
+  const face = mesh(merge([pc(sph(0.1, 16, 12), 0xdba883, 0, -0.022, 0.014, 0, 0, 0, 0.92, 1.1, 1), pc(cap(0.014, 0.022), 0xd59f79, 0, -0.045, 0.116, 0.35), pc(sph(0.076, 16, 10), C.jacket2, 0, -0.082, 0.042, 0, 0, 0, 0.98, 0.72, 0.95)]), M.soft, head);
+  mesh(merge([pc(cap(0.068, 0.03), C.jacket2, 0, -0.112, 0.014, 0.2, 0, 0, 1.02, 1, 1.12),
     pc(new THREE.TorusGeometry(0.1335, 0.012, 6, 34, Math.PI * 1.35), K, 0, 0.004, -0.008, Math.PI / 2, 0, Math.PI * 0.825 + Math.PI, 0.965, 1.13, 1.5), pc(sph(0.124, 20, 8, Math.PI * 0.14, Math.PI * 0.72, Math.PI * 0.4, Math.PI * 0.25), K, 0, 0.002, 0.012, 0, 0, 0, 0.93, 1.05, 1.04)]), M.soft, head);
   mesh(sph(0.125, 24, 10, Math.PI * 0.165, Math.PI * 0.67, Math.PI * 0.425, Math.PI * 0.195), M.lens, head, 0, 0.002, 0.014).scale.set(0.94, 1.06, 1.05);
   /* --- nahrbtnik samo za prosto smuko --- */
@@ -173,24 +174,29 @@ function buildSkier(colors = {}) {
 
   const X0 = new THREE.Vector3(), X1 = new THREE.Vector3(), P0 = new THREE.Vector3(), P1 = new THREE.Vector3(), P2 = new THREE.Vector3(), MT = new THREE.Matrix4(), MS = new THREE.Matrix4(), ME = new THREE.Matrix4();
   /** Koža sledi kostem: kliči po vsaki spremembi drže */
+  let real = null; const MSs = [new THREE.Matrix4(), new THREE.Matrix4()], MEs = [new THREE.Matrix4(), new THREE.Matrix4()];
   const flesh = () => {
     pelvis.updateMatrix(); torso.updateMatrix(); MT.multiplyMatrices(pelvis.matrix, torso.matrix);
+    if (real) { arms.forEach((A, i) => { A.fist.rotation.x = A.pole.visible ? A.pole.rotation.x : 1.35; A.shoulder.updateMatrix(); A.elbow.updateMatrix(); MSs[i].multiplyMatrices(MT, A.shoulder.matrix); MEs[i].multiplyMatrices(MSs[i], A.elbow.matrix); }); real.pose(MT, MSs, MEs); return; }
     const bend = clamp(torso.rotation.x, 0, 1.3);
     trunk.set(P0.set(0, -0.075, -0.004).applyMatrix4(pelvis.matrix), P1.set(0, 0.17 + bend * 0.02, -0.012 - bend * 0.045).applyMatrix4(MT), P2.set(0, 0.555, 0.004).applyMatrix4(MT), X0.setFromMatrixColumn(pelvis.matrix, 0), X1.setFromMatrixColumn(MT, 0));
     for (const L of legs) { const k = L.shin.position; X0.set(1, 0, 0).applyQuaternion(L.thigh.quaternion); X1.set(1, 0, 0).applyQuaternion(L.shin.quaternion); P2.set(0, -0.385 * L.shin.scale.y, 0.004).applyQuaternion(L.shin.quaternion).add(k); L.tube.set(P0.copy(L.thigh.position), P1.copy(k), P2, X0, X1); }
     for (const A of arms) { A.fist.rotation.x = A.pole.visible ? A.pole.rotation.x : 1.35; A.shoulder.updateMatrix(); A.elbow.updateMatrix(); MS.multiplyMatrices(MT, A.shoulder.matrix); ME.multiplyMatrices(MS, A.elbow.matrix); A.tube.set(P0.set(-A.s * 0.012, 0.02, 0).applyMatrix4(MS), P1.setFromMatrixPosition(ME), P2.set(0, -0.262, 0).applyMatrix4(ME), X0.setFromMatrixColumn(MS, 0), X1.setFromMatrixColumn(ME, 0)); }
   };
   const all = [M.hard, M.soft, M.metal, M.lens, M.top, M.edge, M.torso, ...tubes.map((q) => q.mesh.material)];
-  return { gear, props: { cup, food }, root, tilt, body, inner, skis, legs, pelvis, torso, head, arms, materials: M, flesh, pack,
+  const out = { gear, props: { cup, food }, root, tilt, body, inner, skis, legs, pelvis, torso, head, arms, materials: M, flesh, pack,
     /** Tekma: štartna številka namesto nahrbtnika */
-    race(n) { if (n && !M.bib) { M.bib = M.torso.clone(); M.bib.map = jacketTexture(C, n); M.bib.envMap = M.torso.envMap; all.push(M.bib); } trunk.mesh.material = n ? M.bib : M.torso; pack.visible = !n; },
+    race(n) { if (n && !M.bib) { M.bib = M.torso.clone(); M.bib.map = jacketTexture(C, n); M.bib.envMap = M.torso.envMap; M.bib.map.wrapS = THREE.RepeatWrapping; all.push(M.bib); } trunk.mesh.material = n ? M.bib : M.torso; if (real) real.torso.material = trunk.mesh.material; pack.visible = !n; },
     /** Odsev neba in snega na opremi */
-    env(tex, k) { for (const m of all) { if (m.envMap !== tex) { m.envMap = tex; m.needsUpdate = true; } m.envMapIntensity = k * (m === M.lens ? 1.5 : 1); } } };
+    env(tex, k) { for (const m of all) { if (m.envMap !== tex) { m.envMap = tex; m.needsUpdate = true; } m.envMapIntensity = k * (m === M.lens ? 1.5 : 1); } },
+    /** Pravo telo zamenja cevi, ko so podatki naloženi */
+    real(ab) { if (real || !ab) return; const leg = legs.map((q) => q.tube.mesh.material), arm = arms.map((q) => q.tube.mesh.material); real = skierBody(ab, out, { torsoMat: () => trunk.mesh.material, leg, arm }); all.push(...real.mats); for (const q of [...tubes, trunk]) q.mesh.visible = false; face.visible = seat0.visible = false; flesh(); }, get hasReal() { return !!real; } };
+  return out;
 }
 
 /** Nasprotnik: isti smučar v preži, zapečen v eno geometrijo */
 function bakeSkier(S) {
   S.root.updateMatrixWorld(true); const inv = S.root.matrixWorld.clone().invert(), P = [], N = [], q = new THREE.Matrix3(), m = new THREE.Matrix4(), v = new THREE.Vector3();
-  S.root.traverse((o) => { if (!o.isMesh) return; for (let u = o; u && u !== S.root; u = u.parent) if (!u.visible) return; const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index; m.multiplyMatrices(inv, o.matrixWorld); q.getNormalMatrix(m); for (let i = 0, c = ix ? ix.count : p.count; i < c; i++) { const k = ix ? ix.getX(i) : i; v.fromBufferAttribute(p, k).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(q).normalize(); N.push(v.x, v.y, v.z); } });
+  S.root.traverse((o) => { if (!o.isMesh) return; for (let u = o; u && u !== S.root; u = u.parent) if (!u.visible) return; let g = o.geometry; if (o.isSkinnedMesh) { const b = new THREE.BufferGeometry(), a = new Float32Array(g.attributes.position.count * 3); o.skeleton.update(); for (let i = 0; i < a.length / 3; i++) { v.fromBufferAttribute(g.attributes.position, i); o.applyBoneTransform(i, v); v.toArray(a, i * 3); } b.setAttribute("position", new THREE.BufferAttribute(a, 3)); b.setIndex(g.index); b.computeVertexNormals(); g = b; } const p = g.attributes.position, n = g.attributes.normal, ix = g.index; m.multiplyMatrices(inv, o.matrixWorld); q.getNormalMatrix(m); for (let i = 0, c = ix ? ix.count : p.count; i < c; i++) { const k = ix ? ix.getX(i) : i; v.fromBufferAttribute(p, k).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(q).normalize(); N.push(v.x, v.y, v.z); } });
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); return g;
 }

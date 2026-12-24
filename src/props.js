@@ -48,7 +48,7 @@ Object.assign(World3D.prototype, {
     }
   },
   /** Pravi ljudje: naložijo se po teksturah, do tedaj stojijo preprosti */
-  _loadPeople() { if (this.people || this._pplT || !this.renderer || this.q.trees <= 2500) return; this._pplT = true; fetch("./mat/people.bin").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { this.people = createPeople(this.scene, this.q.trees <= 7000, ab); }).catch(() => { this._pplT = false; }); },
+  _loadPeople() { if (this.people || this._pplT || !this.renderer) return; this._pplT = true; fetch("./mat/people.bin").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { this.peopleAB = parsePeople(ab); if (this.q.trees > 2500) this.people = createPeople(this.scene, this.q.trees <= 7000, ab); }).catch(() => { this._pplT = false; }); },
   _propsReady() {
     this._loadPeople();
     if (!this.renderer || !this.rocks || this._rockM) return; const cast = this.renderer.shadowMap.enabled;
