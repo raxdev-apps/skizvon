@@ -55,8 +55,8 @@ const SKI_CUT = (v) => `if (${v}.x > uCut.x && ${v}.x < uCut.z && ${v}.z > uCut.
 const QUALITY = {
   low:    { pixelRatio: 1.25, shadowMap: 0,   terrainTex: 1024, trees: 2500,  treeSeg: 5, bloom: false, aa: true,  snow: 2500,  skiers: 80,  carriersMax: 140, chalets: 12, treeShadows: false },
   medium: { pixelRatio: 1.5, shadowMap: 1024, terrainTex: 2048, trees: 7000,  treeSeg: 6, bloom: true,  aa: true,  snow: 5000,  skiers: 160, carriersMax: 220, chalets: 18, treeShadows: false },
-  high:   { pixelRatio: 2,   shadowMap: 2048, terrainTex: 2048, trees: 14000, treeSeg: 7, bloom: true,  aa: true,  snow: 8000,  skiers: 260, carriersMax: 320, chalets: 26, treeShadows: true },
-  ultra:  { pixelRatio: 2,   shadowMap: 4096, terrainTex: 4096, trees: 24000, treeSeg: 8, bloom: true,  aa: true,  snow: 12000, skiers: 400, carriersMax: 420, chalets: 34, treeShadows: true }
+  high:   { ao: true, pixelRatio: 2,   shadowMap: 2048, terrainTex: 2048, trees: 14000, treeSeg: 7, bloom: true,  aa: true,  snow: 8000,  skiers: 260, carriersMax: 320, chalets: 26, treeShadows: true },
+  ultra:  { ao: true, pixelRatio: 2,   shadowMap: 4096, terrainTex: 4096, trees: 24000, treeSeg: 8, bloom: true,  aa: true,  snow: 12000, skiers: 400, carriersMax: 420, chalets: 34, treeShadows: true }
 };
 
 function resolveQuality(q) {
@@ -587,16 +587,7 @@ function riderGeometry() {
 }
 
 /** Avto (dolžina vzdolž z) */
-function carGeometry() {
-  const p = [];
-  p.push(PM(10, P(Box(1.82, 0.85, 4.3), 0xffffff, 0, 0.72, 0)));
-  p.push(P(Box(1.62, 0.7, 2.3), 0x222831, 0, 1.47, -0.2));
-  p.push(PM(10, P(Box(1.5, 0.08, 2.0), 0xffffff, 0, 1.86, -0.2)));
-  for (const sx of [-0.85, 0.85]) for (const sz of [-1.35, 1.35]) {
-    p.push(P(Cyl(0.34, 0.34, 0.25, 10), 0x111214, sx, 0.34, sz, 0, 0, Math.PI / 2));
-  }
-  return mergeGeos(p);
-}
+
 
 /** Planinska hišica v vasi (fasada proti +z) */
 function chaletGeometry(variant) {
@@ -668,7 +659,7 @@ function createMaterials() {
         }
       }`).replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.26;");      // odboj svetlobe s snega v senčne strani
   };
-  vc.onBeforeCompile = (sh) => { fx(sh); realize(sh, false); }; vc.customProgramCacheKey = () => "vc-real-1";
+  vc.onBeforeCompile = (sh) => { fx(sh); realize(sh, false); }; vc.customProgramCacheKey = () => "vc-real-4";
   const vcMetal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0 }); vcMetal.onBeforeCompile = vc.onBeforeCompile; vcMetal.customProgramCacheKey = vc.customProgramCacheKey;
   const window = new THREE.MeshStandardMaterial({ color: 0x1b2533, roughness: 0.25, metalness: 0.2, emissive: new THREE.Color(0xffb35c), emissiveIntensity: 0 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fd6ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.38, depthWrite: false });
@@ -687,10 +678,10 @@ function createMaterials() {
   const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6ee7a8, transparent: true, opacity: 0.45, depthWrite: false });
   const ghostBad = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
   const road = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.9 });
-  { calm(window, "0.24"); const k0 = window.onBeforeCompile; window.onBeforeCompile = (sh) => { k0(sh); sh.uniforms.uSkyK = MATS.sky; sh.fragmentShader = SKY_GLSL + sh.fragmentShader.replace("#include <opaque_fragment>", "{ vec3 Vn = normalize(vViewPosition), Rw = inverseTransformDirection(reflect(-Vn, normal), viewMatrix); float fr = (0.16 + 0.7 * pow(1.0 - clamp(dot(Vn, normal), 0.0, 1.0), 3.5)) * (1.0 - clamp(emissive.r, 0.0, 1.0)); outgoingLight = mix(outgoingLight, skyRef(Rw), fr); }\n#include <opaque_fragment>"); }; window.customProgramCacheKey = () => "win-ref"; }
+  { calm(window, "0.24"); const k0 = window.onBeforeCompile; window.onBeforeCompile = (sh) => { k0(sh); envU(sh); sh.fragmentShader = SKY_GLSL + sh.fragmentShader.replace("#include <opaque_fragment>", "{ vec3 Vn = normalize(vViewPosition), Rw = inverseTransformDirection(reflect(-Vn, normal), viewMatrix); float fr = (0.16 + 0.7 * pow(1.0 - clamp(dot(Vn, normal), 0.0, 1.0), 3.5)) * (1.0 - clamp(emissive.r, 0.0, 1.0)); outgoingLight = mix(outgoingLight, skyRef(Rw), fr); }\n#include <opaque_fragment>"); }; window.customProgramCacheKey = () => "win-ref"; }
   calm(lamp, "0.22"); calm(lampRed, "0.35");
   const tree = treeMaterial({ onBeforeCompile: fx }), house = houseMaterial(fx), machine = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), pane = paneMaterial(), guest = guestMaterial(vc); glassReal(glass, "cab"); glassReal(bubble, "bub");
-  machine.onBeforeCompile = (sh) => { realize(sh, false); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.26 + diffuseColor.rgb * 0.05;"); }; machine.customProgramCacheKey = () => "machine-1";
+  machine.onBeforeCompile = (sh) => { realize(sh, false); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * hemisphereLights[0].skyColor * 0.26 + diffuseColor.rgb * 0.05;"); }; machine.customProgramCacheKey = () => "machine-2";
   return { vc, tree, house, pane, guest, machine, vcMetal, window, glass, lamp, lampRed, lampAmber, headlight, bubble, cable, cone, water, ghostOk, ghostBad, road };
 }
 
@@ -1092,7 +1083,8 @@ class World3D {
   }
 
   _setupComposer() {
-    this.composer = null;
+    if (this.aoPass) this.aoPass.dispose(); if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
+    this.composer = null; this.aoPass = null;
     this.bloomPass = null;
     if (!this.renderer || !this.post || !this.opts.bloom || !this.q.bloom) return;
     try {
@@ -1103,19 +1095,13 @@ class World3D {
         type: THREE.HalfFloatType,
         samples: this.q.aa && !this._noAA ? 4 : 0
       });
+      if (this.q.ao) { rt.depthTexture = new THREE.DepthTexture(rt.width, rt.height, THREE.UnsignedIntType); }
       const composer = new EffectComposer(this.renderer, rt);
       composer.addPass(new RenderPass(this.scene, this.camera));
-      // neveljavna pika (NaN) bi se prek zameglitve razširila v črn pravokotnik
-      if (this.post.ShaderPass) composer.addPass(new this.post.ShaderPass({ uniforms: { tDiffuse: { value: null } },
-        vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-          bool bad(vec3 c){ return !(c.r >= 0.0 && c.r < 6.0e4 && c.g >= 0.0 && c.g < 6.0e4 && c.b >= 0.0 && c.b < 6.0e4); }
-          void main(){ vec4 c = texture2D(tDiffuse, vUv);
-            if (bad(c.rgb)) { vec2 e = vec2(dFdx(vUv.x), dFdy(vUv.y)) * 2.0; c = texture2D(tDiffuse, vUv + e); if (bad(c.rgb)) c = texture2D(tDiffuse, vUv - e); if (bad(c.rgb)) c = vec4(0.8, 0.83, 0.9, 1.0); }
-            gl_FragColor = vec4(min(c.rgb, vec3(40.0)), 1.0); }` }));
+      this.aoPass = new ContactPass(this.camera); this.aoPass.ao = !!this.q.ao && !this._noAO; composer.addPass(this.aoPass);
       const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, size.x / 2), Math.max(1, size.y / 2)), 0.35, 0.55, 0.86);
       composer.addPass(bloom);
-      composer.addPass(new OutputPass());
+      composer.addPass(filmic(new OutputPass()));
       this.composer = composer;
       this.bloomPass = bloom;
     } catch (e) {
@@ -1125,16 +1111,17 @@ class World3D {
   }
 
   /** Pravi materiali se naložijo v ozadju; dotlej so gladke barve */
-  loadMaterials(done) { if (this.renderer) loadMats(this.q.trees, () => { this.realSnow = MATS.snow; if (done) done(MATS.snow); }); }
+  loadMaterials(done) { if (this.renderer) loadSky(); if (this.renderer) loadMats(this.q.trees, () => { this.realSnow = MATS.snow; if (done) done(MATS.snow); }); }
 
   /** Naprava si zapomni, kaj zmore gladko: naslednja tekma tako začne brez zatikanja. Po treh dneh poskusi znova v polni ločljivosti. */
   _saveGfx() {
-    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, bl: !this.bloomPass || this.bloomPass.enabled, t: Date.now() })); } catch (e) { /* brez shrambe */ }
+    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, t: Date.now() })); } catch (e) { /* brez shrambe */ }
   }
   restoreGfx() {
     let g = null; try { g = JSON.parse(localStorage.getItem("skiresort1.gfx") || "null"); } catch (e) { /* */ }
     if (!this.renderer || !g || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
     this.renderer.setPixelRatio(clamp(g.pr, 0.72, this.renderer.getPixelRatio()));
+    if (g.ao === false) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
     if (!g.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
     if (!g.bl && this.bloomPass) this.bloomPass.enabled = false;
     this._resize();
@@ -3634,7 +3621,7 @@ class World3D {
     su.uTop.value.copy(top);
     su.uHorizon.value.copy(hor);
     su.uGround.value.copy(fogC).multiplyScalar(0.85);
-    su.uSunDir.value.copy(sun.dir);
+    su.uSunDir.value.copy(sun.dir); MATS.rot.value = 0.6258 - Math.atan2(sun.dir.z, sun.dir.x);
     su.uSunColor.value.copy(pal.sun);
     su.uSunVis.value = smoothstep(-2, 1, sun.elevDeg);
     const moon = _v1.set(-sun.hx * Math.cos(35 * DEG), Math.sin(35 * DEG), -sun.hz * Math.cos(35 * DEG)).normalize();
@@ -4212,7 +4199,8 @@ class World3D {
         this._slow = this.fps < 42 ? (this._slow || 0) + 1 : 0;
         if (this._slow >= (this.fps < 24 ? 1 : 2)) {
           const pr = this.renderer.getPixelRatio();
-          if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
+          if (this.aoPass && this.aoPass.ao) { this.aoPass.ao = false; this._noAO = true; this._saveGfx(); }
+          else if (pr > 1.3) this.renderer.setPixelRatio(Math.max(1.2, pr - 0.35));
           else if (this.composer && this.q.aa && !this._noAA) { this._noAA = true; this._setupComposer(); }
           else if (pr > 1) this.renderer.setPixelRatio(1);
           else if (this.bloomPass && this.bloomPass.enabled) this.bloomPass.enabled = false;      // brez menjave izhoda: sicer bi se sredi vožnje znova prevedli vsi senčilniki
