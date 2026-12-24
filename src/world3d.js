@@ -1110,7 +1110,7 @@ class World3D {
 
   /** Naprava si zapomni, kaj zmore gladko: naslednja tekma tako začne brez zatikanja. Po treh dneh poskusi znova v polni ločljivosti. */
   _saveGfx() {
-    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, li: !!this._lite, v: 2, t: Date.now() })); } catch (e) { /* brez shrambe */ }
+    try { localStorage.setItem("skiresort1.gfx", JSON.stringify({ q: this.qualityName, pr: this.renderer.getPixelRatio(), aa: !this._noAA, ao: !this._noAO, bl: !this.bloomPass || this.bloomPass.enabled, li: !!this._lite, v: 3, t: Date.now() })); } catch (e) { /* brez shrambe */ }
   }
   /** Lahki način: enaka slika od blizu, redkejše gore in gozd v daljavi ter manjša karta senc */
   setLite(on) {
@@ -1120,7 +1120,7 @@ class World3D {
   }
   restoreGfx() {
     let g = null; try { g = JSON.parse(localStorage.getItem("skiresort1.gfx") || "null"); } catch (e) { /* */ }
-    if (!this.renderer || !g || g.v !== 2 || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
+    if (!this.renderer || !g || g.v !== 3 || g.q !== this.qualityName || !(g.pr > 0) || !(Date.now() - g.t < 2592e5)) return;
     this.renderer.setPixelRatio(clamp(g.pr < 1 ? g.pr + 0.14 : g.pr, 0.72, this.renderer.getPixelRatio()));      // morda je bila naprava zadnjič le obremenjena: poskusi stopnjo više
     if (g.li) this.setLite(true);
     if (g.ao === false || (g.ao === undefined && g.pr < 1)) { this._noAO = true; if (this.aoPass) this.aoPass.ao = false; }
@@ -4225,7 +4225,8 @@ class World3D {
       this.fps = Math.round(this._fpsFrames / this._fpsAcc);
       this._fpsAcc = 0;
       this._fpsFrames = 0;
-      if (this.skiFocus && this.renderer) {            // smučanje mora teči gladko: najprej ločljivost, nato bleščanje in sence
+      if (this.fps < 5 || (typeof document !== "undefined" && document.hidden)) this._slow = 0;      // okno v ozadju ali zatik: to ni merilo za napravo
+      else if (this.skiFocus && this.renderer) {            // smučanje mora teči gladko: najprej ločljivost, nato bleščanje in sence
         this._slow = this.fps < 42 ? (this._slow || 0) + 1 : 0;
         if (this._slow >= (this.fps < 24 ? 1 : 2)) {
           const pr = this.renderer.getPixelRatio();
