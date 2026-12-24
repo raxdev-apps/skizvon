@@ -843,7 +843,6 @@ function kickerGeometry(W, L, H) {
    v zraku: vstran = obrat, gor = salto nazaj, dol = salto naprej, obe = grab
    ===================================================================== */
 class SkiInput {
-  static STICK = 58;
   constructor() {
     this.keys = new Set();
     this.pads = { l: null, r: null };
@@ -873,7 +872,7 @@ class SkiInput {
       this.keys.add(k);
     });
     on(window, "keyup", (e) => this.keys.delete(e.code || e.key));
-    on(window, "blur", () => { this.keys.clear(); this.pads.l = this.pads.r = null; if (this.stick && this._knob) { this._knob(); this.tuckUp = true; } });
+    on(window, "blur", () => { this.keys.clear(); this.pads.l = this.pads.r = null; if (this.stick && this._knob) this._knob(); });
     for (const [side, id] of [["l", "skiPadL"], ["r", "skiPadR"]]) {
       const el = document.getElementById(id);
       on(el, "contextmenu", (e) => e.preventDefault());
@@ -912,20 +911,25 @@ class SkiInput {
     }
     const click = (id, key) => on(document.getElementById(id), "click", () => { this[key] = true; });
     click("skiRewind", "rewindPressed"); click("skiCam", "camPressed"); click("skiLift", "liftPressed"); click("skiSnack", "snackPressed"); click("skiMapBtn", "mapPressed"); click("skiExit", "exitPressed"); click("skiBack", "backPressed");
-    // Smuk = krmilna ročica: drži za smuk, vleci levo/desno za zavoj, dol za zavoro, gor za skok; kratek dotik smuk vklopi ali izklopi
-    const tk = document.getElementById("skiTuck"); on(tk, "contextmenu", (e) => e.preventDefault());
+    // Smuk = drsnik: palec kamor koli na tirnico, gumb mu sledi; levo/desno zavija, dol zavira, gor skoči; ko spustiš, ostaneš v smuku, kratek dotik ga izklopi
+    const tk = document.getElementById("skiTuck"), rail = document.getElementById("skiRail"), hold = (v) => { for (const e of [tk, rail]) if (e) e.classList.toggle("hold", v); };
     const knob = (v) => tk.style.setProperty("--dx", v.toFixed(1) + "px");
-    on(tk, "pointerdown", (e) => { e.preventDefault(); if (this.stick) return; try { tk.setPointerCapture(e.pointerId); } catch (err) { /* */ } this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: this.now(), moved: false, popped: false }; this.tuckPressed = true; tk.classList.add("hold"); });
-    on(tk, "pointermove", (e) => {
-      const p = this.stick; if (!p || p.id !== e.pointerId) return; p.x = e.clientX; p.y = e.clientY;
-      const L = SkiInput.STICK + 8; if (p.x - p.x0 > L) p.x0 = p.x - L; else if (p.x0 - p.x > L) p.x0 = p.x + L;      // središče sledi prstu: zasuk v drugo smer prime takoj
+    const range = () => { const a = rail ? rail.getBoundingClientRect().width : 0, b = tk.offsetWidth; return clamp((a - b) / 2 - 2, 44, 78); };
+    const drag = (p) => {
+      const L = p.r; if (p.x - p.x0 > L) p.x0 = p.x - L; else if (p.x0 - p.x > L) p.x0 = p.x + L;      // središče sledi prstu: zasuk v drugo smer prime takoj
       const dx = p.x - p.x0, dy = p.y - p.y0; if (Math.hypot(dx, dy) > 9) p.moved = true;
-      if (!this.air && !p.popped && -dy > 42 && -dy > Math.abs(dx) * 1.3) { p.popped = true; this.pop = 0.9; } if (dy > -14) p.popped = false;
-      knob(clamp(dx, -SkiInput.STICK, SkiInput.STICK) * 0.33);
-    });
-    const tkUp = (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; this.stick = null; knob(0); tk.classList.remove("hold"); if (p.moved || this.now() - p.t > 420) this.tuckUp = true; else this.tuckTap = true; };
-    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(tk, n, tkUp);
-    this._knob = () => { this.stick = null; knob(0); tk.classList.remove("hold"); };
+      if (!this.air && !p.popped && -dy > 46 && -dy > Math.abs(dx) * 1.5) { p.popped = true; this.pop = 0.9; } if (dy > -14) p.popped = false;
+      knob(dx); tk.classList.toggle("brk", dy > 52 && dy > Math.abs(dx) * 0.9);
+    };
+    const down = (el) => (e) => {
+      e.preventDefault(); if (this.stick) return; try { el.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+      const b = tk.getBoundingClientRect(), c = b.left + b.width / 2, on = Math.hypot(e.clientX - c, e.clientY - b.top - b.height / 2) < b.width / 2 + 6;
+      this.stick = { id: e.pointerId, x0: on ? e.clientX : c, y0: e.clientY, x: e.clientX, y: e.clientY, r: range(), t: this.now(), moved: !on, popped: false }; this.tuckPressed = true; hold(true); drag(this.stick);
+    };
+    const free = () => { this.stick = null; knob(0); hold(false); tk.classList.remove("brk"); };
+    const tkUp = (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; free(); if (!p.moved && this.now() - p.t < 420) this.tuckTap = true; };
+    for (const el of [rail, tk]) { on(el, "contextmenu", (e) => e.preventDefault()); on(el, "pointerdown", down(el)); on(el, "pointermove", (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; p.x = e.clientX; p.y = e.clientY; drag(p); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(el, n, tkUp); }
+    this._knob = free;
     on(tk, "click", (e) => { if (!e.detail) this.tuckPressed = true; });
   }
 
@@ -977,9 +981,9 @@ class SkiInput {
     if (q) {
       touch = true; const dx = q.x - q.x0, dy = q.y - q.y0;
       if (!this.air) {      // čez prelom ostane smučar miren: obrati so samo na levi in desni polovici zaslona
-        const u = clamp((Math.abs(dx) - 4) / (SkiInput.STICK - 4), 0, 1);
-        steer -= Math.sign(dx) * (u * 0.65 + u * u * 0.35);      // blizu sredine nežno, na robu polno
-        if (dy > 48 && dy > Math.abs(dx) * 0.8) brake = true;
+        const u = clamp((Math.abs(dx) - 5) / (q.r - 7), 0, 1);
+        steer -= Math.sign(dx) * (u * 0.5 + u * u * 0.5);      // blizu sredine nežno, na robu polno
+        if (dy > 52 && dy > Math.abs(dx) * 0.9) brake = true;
       }
     }
     if (typeof navigator !== "undefined" && navigator.getGamepads) {
@@ -1009,6 +1013,7 @@ class SkiInput {
    5. GLAVNI RAZRED
    ===================================================================== */
 class SkiMode {
+  static assist = true;
   static realSnow(m) { snowGrainReal(m); }
   constructor(world, sim, opts = {}) {
     this.world = world;
@@ -1575,6 +1580,7 @@ class SkiMode {
       if (inp.brake || (this.skid > 1 && sp > 6)) this.tuckOn = false;      // zavora ali oddrsavanje vzravna
       else if (I.stick && !I.override && this.skid < 0.5) this.tuckOn = true;      // dokler držiš gumb, se smučar vrne v smuk
       if (this.tuckOn && this.onGround) inp.tuck = true;
+      if (inp.tuck) this._assist(inp);
       if (this.sar) this._sarInput(inp);
       if (this.live) this._liveInput(inp);
       const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
@@ -1998,6 +2004,20 @@ class SkiMode {
   /* ---------------------------------------------------------------
      VRATA, KOVANCI, CILJ
      --------------------------------------------------------------- */
+  /** Pomoč v smuku: nežno zavije proti naslednjim vratcem; umakne se, ko igralec zavija drugam */
+  _assist(inp) {
+    if (!SkiMode.assist || !this.race || !this.onGround || this.input.override || inp.brake || (this.live && this.live.cd > 0)) return;
+    const G = this.course && this.course.gates, g = G && G[this.race.next], g2 = G && G[this.race.next + 1], v = Math.hypot(this.vel.x, this.vel.z); if (v < 4) return;
+    if (!g) { const L = this.piste.points, q = L && L[Math.min(L.length - 1, this.progressIdx + 5)]; if (q) { const f = Math.atan2(q.x - this.pos.x, q.z - this.pos.z) - Math.atan2(this.vel.x, this.vel.z), e = Math.atan2(Math.sin(f), Math.cos(f)); if (Math.abs(inp.steer) < 0.3 && Math.abs(e) < 1.2) inp.steer = clamp(inp.steer + clamp((e - (this.yawV || 0) * 0.16) * 1.6, -0.5, 0.5), -1, 1); } return; }      // iztek: v cilj
+    const dx = this.pos.x - g.x, dz = this.pos.z - g.z, d = Math.hypot(dx, dz); if (d < 2 || d > 150) return;
+    // cilj v vratcih: čim manj popravka, a na strani, s katere je lažje do naslednjih
+    const side = g2 ? clamp(((g2.x - g.x) * g.nx + (g2.z - g.z) * g.nz) / 14, -1, 1) : 0, k = clamp(dx * g.nx + dz * g.nz, -g.half * 0.55, g.half * 0.55) * 0.6 - side * g.half * 0.35;
+    const err = (x, z) => { const q = Math.atan2(x - this.pos.x, z - this.pos.z) - Math.atan2(this.vel.x, this.vel.z); return Math.atan2(Math.sin(q), Math.cos(q)); }, e = err(g.x + g.nx * k, g.z + g.nz * k); if (Math.abs(e) > 1.3) return;
+    // preoster zavoj za smuk: smučar se za hip dvigne, da lažje zavije in izgubi malo hitrosti
+    const need = (2 * Math.abs(Math.sin(e)) * v * v) / Math.max(6, d), n2 = g2 && d < v * 0.9 ? (1.6 * Math.abs(Math.sin(err(g2.x, g2.z))) * v * v) / Math.max(8, Math.hypot(g2.x - this.pos.x, g2.z - this.pos.z)) : 0; if (Math.max(need, n2) > 8.5) inp.tuck = false;
+    const a = clamp((e - (this.yawV || 0) * 0.16) * 2.1, -0.55, 0.55), u = inp.steer, w = Math.abs(u); inp.steer = clamp(u * a >= 0 ? u + a * (1 - 0.6 * w) : w > 0.85 ? u : u * lerp(0.55, 1, w) + a * clamp(1 - w * 1.6, 0, 1), -1, 1);
+  }
+
   _checkCourse(dt) {
     const pos = this.pos;
     this._trackProgress(); if (this.live && this.live.cd > 0) return;

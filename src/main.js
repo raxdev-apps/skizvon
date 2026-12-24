@@ -2380,7 +2380,7 @@ function openSettings() {
   set("setLiveWx", s.liveWx !== false);
   set("setRealData", s.realData);
   set("setSound", s.sound);
-  set("setHaptics", s.haptics);
+  set("setHaptics", s.haptics); set("setAssist", s.assist !== false);
   set("setVolume", s.volume); for (const [id, k] of [["setMusic", "music"], ["setSfx", "sfx"]]) { set(id, s[k]); setText($(id + "Out"), `${s[k]} %`); }
   setText($("setVolumeOut"), `${s.volume} %`);
   injectSaveUI();
@@ -2411,6 +2411,7 @@ function bindSettings() {
   on("setSnowfall", "change", (e) => { S.settings.snowfall = e.target.checked; saveSettings(); world.setOptions({ snowfall: S.settings.snowfall }); });
   on("setRealData", "change", (e) => { S.settings.realData = e.target.checked; saveSettings(); toast(t("ui.nextLoad"), "info"); });
   on("setSound", "change", (e) => { S.settings.sound = e.target.checked; saveSettings(); audio.setEnabled(S.settings.sound); });
+  on("setAssist", "change", (e) => { S.settings.assist = SkiMode.assist = e.target.checked; saveSettings(); });
   on("setHaptics", "change", (e) => { S.settings.haptics = e.target.checked; saveSettings(); });
   on("setVolume", "input", (e) => {
     S.settings.volume = Number(e.target.value);
@@ -2869,6 +2870,7 @@ async function boot() {
   S.offline = sim.hasSave() ? sim.load() : null;
   if (!sim.state) sim.newGame();
 
+  SkiMode.assist = S.settings.assist !== false;
   world = new World3D($("scene-root"), {
     quality: S.settings.quality,
     shadows: S.settings.shadows,

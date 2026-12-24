@@ -1699,8 +1699,12 @@ body.mode-ski .radio-now { top: calc(220px + var(--safe-t)); }
 @media (max-height: 480px) { .ski-hud .ski-banner.ski-banner { bottom: auto; top: 58px; width: 300px; } .ski-banner strong { font-size: 21px; } .racing .ski-title { display: none; } }
 @media (max-height: 480px) { .ski-tuck { left: auto; right: calc(96px + var(--safe-r)); transform: none; } }
 
-.ski-tuck { --dx: 0px; translate: var(--dx) 0; cursor: grab; } .ski-tuck:not(.hold) { transition: background 0.12s, scale 0.12s, translate 0.16s ease-out; } .ski-tuck.hold { cursor: grabbing; }
-.ski-tuck::before, .ski-tuck::after { content: ""; position: absolute; top: 50%; width: 15px; height: 15px; margin-top: -9px; border: solid #fff; border-width: 0 0 4px 4px; opacity: 0.75; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(8, 24, 46, 0.6)); } .ski-tuck::before { left: -36px; transform: translateX(calc(var(--dx) * -1)) rotate(45deg); } .ski-tuck::after { right: -36px; transform: translateX(calc(var(--dx) * -1)) rotate(225deg); } .ski-tuck.hold::before, .ski-tuck.hold::after { opacity: 1; } .ski-tuck.off::before, .ski-tuck.off::after, .cat .ski-tuck::before, .cat .ski-tuck::after { display: none; }
+.ski-tuck { --dx: 0px; translate: var(--dx) 0; cursor: grab; } .ski-tuck:not(.hold) { transition: background 0.12s, scale 0.12s, translate 0.18s ease-out; } .ski-tuck.hold { cursor: grabbing; scale: 1.08; } .ski-tuck.brk { background: #d3222e; color: #fff; } .ski-tuck.brk span { visibility: hidden; }
+.ski-rail { position: absolute; z-index: 3; left: 50%; bottom: calc(6px + var(--safe-b)); transform: translateX(-50%); width: clamp(190px, calc(100vw - 190px), 250px); height: 104px; border-radius: 52px; background: rgba(20, 40, 63, 0.26); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.34); touch-action: none; cursor: pointer; transition: background 0.15s; } .ski-rail.hold { background: rgba(20, 40, 63, 0.42); }
+.ski-rail::before, .ski-rail::after { content: ""; position: absolute; top: 50%; width: 15px; height: 15px; margin-top: -9px; border: solid #fff; border-width: 0 0 4px 4px; opacity: 0.85; pointer-events: none; } .ski-rail::before { left: 24px; transform: rotate(45deg); } .ski-rail::after { right: 24px; transform: rotate(225deg); }
+.ski-hud:has(.ski-tuck.off) .ski-rail, .ski-hud.cat .ski-rail, .ski-hud.eating .ski-rail, .ski-hud:has(.ski-res) .ski-rail { display: none; }
+@media (max-height: 480px) { .ski-rail { left: auto; right: calc(20px + var(--safe-r)); transform: none; width: 230px; height: 90px; bottom: 2px; } }
+@media (max-width: 560px) { .ski-snow { bottom: calc(120px + var(--safe-b)); } }
 /* ---------- predstavitvena stran ---------- */
 .loader.intro { display: block; padding: 0; background: #dfe9f3; color: #14283f; }
 .in-scroll { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
