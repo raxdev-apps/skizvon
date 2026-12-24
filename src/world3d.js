@@ -672,7 +672,7 @@ function createMaterials() {
   const water = new THREE.MeshStandardMaterial({ color: 0x1f6f8b, roughness: 0.1, metalness: 0.1, emissive: new THREE.Color(0x2bc4d8), emissiveIntensity: 0.15 });
   const ghostOk = new THREE.MeshBasicMaterial({ color: 0x6ee7a8, transparent: true, opacity: 0.45, depthWrite: false });
   const ghostBad = new THREE.MeshBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: 0.45, depthWrite: false });
-  const road = new THREE.MeshStandardMaterial({ color: 0x3a3e45, roughness: 0.9 });
+  const road = roadMaterial();
   { calm(window, "0.24"); const k0 = window.onBeforeCompile; window.onBeforeCompile = (sh) => { k0(sh); envU(sh); sh.fragmentShader = SKY_GLSL + sh.fragmentShader.replace("#include <opaque_fragment>", "{ vec3 Vn = normalize(vViewPosition), Rw = inverseTransformDirection(reflect(-Vn, normal), viewMatrix); float fr = (0.16 + 0.7 * pow(1.0 - clamp(dot(Vn, normal), 0.0, 1.0), 3.5)) * (1.0 - clamp(emissive.r, 0.0, 1.0)); outgoingLight = mix(outgoingLight, skyRef(Rw), fr); }\n#include <opaque_fragment>"); }; window.customProgramCacheKey = () => "win-ref"; }
   calm(lamp, "0.22"); calm(lampRed, "0.35");
   const tree = treeMaterial({ onBeforeCompile: fx }), house = houseMaterial(fx), machine = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), pane = paneMaterial(), guest = guestMaterial(vc); glassReal(glass, "cab"); glassReal(bubble, "bub");
@@ -1217,6 +1217,7 @@ class World3D {
     this.root = new THREE.Group();
     this.scene.add(this.root);
     this.pickables = [];
+    this._hideL = [];
     this.parkingLots = [];
     this.heliPads = [];
     this.terrainMesh = null;
@@ -1715,7 +1716,7 @@ class World3D {
     const d = this.d, gy = this.gy, v = d.village;
     const rng = mulberry32(5150);
     const limit = { 12: 260, 18: 500, 26: 1000, 34: 1000 }[this.q.chalets] || 500;
-    const HS = d.map.raw.houses, C = d.core, spot0 = HS ? this._buildHouses(HS) : [];
+    const HS = d.map.raw.houses, C = d.core, spot0 = HS ? this._buildHouses(d.valley ? HS.concat(d.valley.houses) : HS) : [];
     const list = d.map.buildings
       .filter((b) => !(HS && b.x > C.x0 + 20 && b.x < C.x1 - 20 && b.z > C.z0 + 20 && b.z < C.z1 - 20))
       .filter((b) => (d.core ? !d.plots.some((p) => Math.hypot(b.x - p.x, b.z - p.z) < p.r) && !(plzK(b.x, b.z) < 0.9) : this._farFromStuff(b.x, b.z, 2, 2 + Math.min(b.w, b.l) * 0.5, 5 + Math.min(b.w, b.l) * 0.5)) &&
@@ -1916,9 +1917,10 @@ class World3D {
     road.material.polygonOffset = true;
     road.material.polygonOffsetFactor = -2;
     road.material.polygonOffsetUnits = -4;
-    this.root.add(road);
+    if (d.core) { this._winterRoads([...d.map.roads.filter((r) => r.w > 3).map((r) => ({ pts: r.pts, h: r.w > 4 ? 3.2 : 2.4 })), ...(d.valley ? [{ pts: d.valley.path, h: 3.1 }] : [])]); this._valleyExtras(); road.geometry.dispose(); } else { g.setAttribute("aR", new THREE.Float32BufferAttribute(path.flatMap((p, i) => [-3.5, i * 10, 3.5, 3.5, i * 10, 3.5]), 3)); this.root.add(road); }
     // pot za promet (desni pas v vsaki smeri)
     this.roadPath = path.map((p, i) => ({ x: p.x, z: p.z, y: verts[i * 6 + 1] }));
+    if (d.valley) { const V = d.valley.path.slice(6), Y = V.map((p) => gy(p.x, p.z)); for (let k = 0; k < 10; k++) for (let i = 1; i < V.length - 1; i++) Y[i] = (Y[i - 1] + Y[i] * 2 + Y[i + 1]) / 4; this.roadPath = V.map((p, i) => ({ x: p.x, z: p.z, y: Math.max(Y[i], gy(p.x, p.z)) + 0.2 })); }
     this.roadCum = [0];
     for (let i = 1; i < this.roadPath.length; i++) {
       const a = this.roadPath[i - 1], b = this.roadPath[i];
@@ -2445,6 +2447,7 @@ class World3D {
 
     // --- vrsta pred spodnjo postajo ---
     const queue = this._buildQueue(A, dx, dz, rx, rz, vis);
+    if (this.q.trees > 2500) this._stationYard(lift, A, dx, dz, rx, rz, vis, group);
     group.add(queue.mesh);
     if (queue.posts) group.add(queue.posts);
 
@@ -2715,7 +2718,7 @@ class World3D {
         postsPos.push({ x, z, y: gy(x, z) });
       }
     }
-    const pg = mergeGeos([P(Cyl(0.05, 0.05, 1.0, 5), 0x2a2f36, 0, 0.5, 0), P(Sph(0.08, 5, 4), 0xe8c878, 0, 1.0, 0)]);
+    const pg = mergeGeos([P(Cyl(0.035, 0.035, 1.0, 8), 0x2a2f36, 0, 0.5, 0), P(Cyl(0.05, 0.05, 0.05, 8), 0xaab0b6, 0, 1.0, 0), P(Cyl(0.16, 0.18, 0.05, 10), 0x2a2f36, 0, 0.03, 0)]);
     const posts = new THREE.InstancedMesh(pg, this.mats.vc, postsPos.length);
     postsPos.forEach((p, i) => {
       _m4.compose(_v1.set(p.x, p.y, p.z), _q.identity(), _sc.set(1, 1, 1));
@@ -4214,6 +4217,7 @@ class World3D {
     if ((this._trN = (this._trN || 0) + 1) % 20 === 1) { const on = SKI_FX.on.value > 0.5, c = this.camera.position; for (const m of this.terrainTiles || []) { const b = m.geometry.boundingSphere, ds = b.center.distanceTo(c) - b.radius, far = !on ? (ds > 1100 ? 1 : 0) : ds > (this._lite ? 1000 : 2400) ? 2 : ds > (this._lite ? 260 : 420) ? 1 : 0; if (m.geometry.index !== m.userData.ix[far]) m.geometry.setIndex(m.userData.ix[far]); } for (const m of this.trees || []) { const b = m.boundingSphere; m.visible = !on || !b || Math.hypot(b.center.x - c.x, b.center.z - c.z) < 800 + b.radius; } }      // posamezne podrobne smreke v daljavi zakrije gozdna masa
     if (this._trN % 20 === 1) {
       this._updateProps();
+      this._hideTick(SKI_FX.on.value > 0.5, this.camera.position);
       const on = SKI_FX.on.value > 0.5, c = this.camera.position, L = this._lite;
       for (const m of this.farTrees || []) { const b = m.boundingSphere, n = m.userData.n, e = Math.hypot(b.center.x - c.x, b.center.z - c.z) - b.radius; m.count = L && on ? Math.ceil(n * (e > 1500 ? 0.4 : e > 500 ? 0.6 : 1)) : n; m.castShadow = this.q.shadowMap > 0 && !(L && on); }
       if (this.plaza && this.plaza.sets) { const far = on && Math.hypot(PLZ.x - c.x, PLZ.z - c.z) > (L ? 420 : 800); for (const q of this.plaza.sets) q.b.layers.mask = q.h.layers.mask = far ? 0 : 1; }

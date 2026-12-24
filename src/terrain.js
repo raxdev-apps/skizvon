@@ -2023,6 +2023,37 @@ function allowedFor(zone, kind) {
   return list;
 }
 
+/** Teren pod parkiriščem, cesto in vasjo se zravna, preden nastaneta relief in gozd */
+function gradeValley(d) {
+  if (!d.map || !d.core) return; const L = d.lifts.find((l) => l.role === "access") || d.lifts[0], P0 = d.plots.filter((p) => p.kind === "parking"); if (!P0.length) return;
+  const st = [...P0].sort((a, b) => Math.hypot(a.x - L.bottom.x, a.z - L.bottom.z) - Math.hypot(b.x - L.bottom.x, b.z - L.bottom.z))[0], rng = mulberry32(8123), pts = [], sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  let x = st.x, z = st.z, dx = 0.1, dz = 1;
+  for (let s = 0; s < 46; s++) {
+    pts.push({ x, z }); if (Math.abs(x) > d.half - 60 || Math.abs(z) > d.half - 60) break;
+    let b = null, bh = 1e9; for (let a = -4; a <= 4; a++) { const g = a * 0.2, nx = dx * Math.cos(g) - dz * Math.sin(g), nz = dx * Math.sin(g) + dz * Math.cos(g), h = hM(d, x + nx * 36, z + nz * 36) + Math.abs(a) * 1.4; if (h < bh) { bh = h; b = [nx, nz]; } }
+    dx = dx * 0.6 + b[0] * 0.4; dz = dz * 0.6 + b[1] * 0.4; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; x += dx * 18; z += dz * 18;
+  }
+  if (pts.length < 6) return; const path = resamplePath(pts, 6), H = path.map((p) => hM(d, p.x, p.z));
+  for (let k = 0; k < 60; k++) for (let i = 1; i < H.length - 1; i++) H[i] = (H[i - 1] + H[i] * 2 + H[i + 1]) / 4;
+  path.forEach((p, i) => { p.y = H[i]; });
+  const N = d.N, src = Float32Array.from(d.heights), W = new Float32Array(N * N), T = new Float32Array(N * N);
+  const keep = (X, Z) => sstep(26, 48, Math.hypot(X - L.bottom.x, Z - L.bottom.z));      // tla pod postajo ostanejo
+  const stamp = (cx, cz, h, r0, r1) => { const i0 = Math.max(0, Math.floor((cx - r1 + d.half) / d.cell)), i1 = Math.min(N - 1, Math.ceil((cx + r1 + d.half) / d.cell)), j0 = Math.max(0, Math.floor((cz - r1 + d.half) / d.cell)), j1 = Math.min(N - 1, Math.ceil((cz + r1 + d.half) / d.cell)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const X = -d.half + i * d.cell, Z = -d.half + j * d.cell, w = (1 - sstep(r0, r1, Math.hypot(X - cx, Z - cz))) * keep(X, Z), k = j * N + i; if (w > W[k]) { W[k] = w; T[k] = h; } } };
+  const pad = P0.map((p) => ({ p, h: H[0] + 0 * p.x })); for (const q of pad) { let n = 0, m = 0; for (let a = 0; a < 12; a++) { m += hM(d, q.p.x + Math.cos(a) * q.p.r * 0.5, q.p.z + Math.sin(a) * q.p.r * 0.5); n++; } q.h = q.p === st ? H[0] : m / n; }
+  const list = [], occ = [];
+  const site = (i, side, off, w, l, k) => {
+    const p = path[i], q = path[Math.min(path.length - 1, i + 2)], tx = q.x - p.x, tz = q.z - p.z, tl = Math.hypot(tx, tz) || 1, X = p.x - (tz / tl) * side * off, Z = p.z + (tx / tl) * side * off;
+    if (occ.some((o) => Math.hypot(o[0] - X, o[1] - Z) < 21) || path.some((o) => Math.hypot(o.x - X, o.z - Z) < off - 5) || P0.some((o) => Math.hypot(o.x - X, o.z - Z) < o.r + 14) || Math.hypot(L.bottom.x - X, L.bottom.z - Z) < 60 || Math.abs(hM(d, X, Z) - p.y) > 13) return false;
+    const h = lerp(p.y, hM(d, X, Z), 0.14); occ.push([X, Z]); list.push({ X, Z, h, w, l, k, rot: Math.atan2(tx, tz) + (k || rng() < 0.65 ? Math.PI / 2 : 0) }); return true;
+  };
+  for (let i = 14, church = false; i < path.length - 4; i += 5) for (const s of rng() < 0.5 ? [1, -1] : [-1, 1]) { if (!church && i > path.length * 0.35 && site(i, s, 30, 14, 8, "chapel")) { church = true; continue; } if (rng() < 0.8) site(i, s, 17 + rng() * 9, 10 + rng() * 4, 8 + rng() * 2.4, null); }
+  path.forEach((p) => stamp(p.x, p.z, p.y, 13, 32)); for (const b of list) stamp(b.X, b.Z, b.h, 11, 26); for (const q of pad) stamp(q.p.x, q.p.z, q.h, q.p.r + 6, q.p.r + 40);
+  for (let k = 0; k < N * N; k++) if (W[k] > 0) d.heights[k] = src[k] + (T[k] - src[k]) * W[k];
+  for (const q of d.plots) if (Math.hypot(q.x - st.x, q.z - st.z) < 1100) q.y = hM(d, q.x, q.z);
+  const e = (b, w, l, eave, rise, ox = 0) => [b.X + Math.cos(b.rot) * ox, b.Z - Math.sin(b.rot) * ox, w, l, b.rot, b.h, b.h + eave, rise, 1];
+  d.valley = { path, houses: list.map((b) => b.k ? { k: "chapel", a: 110, p: [e(b, 14, 8, 6.4, 5), e(b, 4.4, 4.4, 14.5, 4.4, 8.6)] } : { a: 110, v: rng() < 0.65 ? 1 : 0, p: [e(b, b.w, b.l, 4.6 + rng() * 1.6, 3 + rng() * 1.2)] }), spots: list };
+}
+
 function generatePlots(d, rng) {
   const plots = [];
   const carFree = !!(d.resort.features && d.resort.features.carFree);
@@ -2256,6 +2287,7 @@ function rebuildMasks(d, seed) {
   // vgrajeni zemljevid: ceste, vode in stavbe brez dreves
   if (d.map) {
     for (const b of d.map.buildings) clearDisc(b.x, b.z, Math.max(b.w, b.l) * 0.5 + 6);
+    if (d.valley) { for (const p of d.valley.path) clearDisc(p.x, p.z, 13); for (const s of d.valley.spots) clearDisc(s.X, s.Z, 17); }
     for (const set of [d.map.roads, d.map.rivers]) for (const r of set) {
       for (const p of resamplePath(r.pts, d.cell * 0.7)) clearDisc(p.x, p.z, r.w * 0.5 + 7);
     }
@@ -2438,7 +2470,7 @@ async function loadTerrain(resortOrId, opts = {}) {
   await buildLayout(d, rng);
   report(realOk ? "dem" : "procedural", realOk ? "ok" : "active", 94, "loader.world");
   await nextFrame();
-  d.plots = generatePlots(d, rng);
+  d.plots = generatePlots(d, rng); gradeValley(d);
   report(realOk ? "dem" : "procedural", realOk ? "ok" : "active", 97, "loader.trees");
   await nextFrame();
   rebuildMasks(d, o.seed);
