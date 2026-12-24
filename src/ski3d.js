@@ -843,6 +843,7 @@ function kickerGeometry(W, L, H) {
    v zraku: vstran = obrat, gor = salto nazaj, dol = salto naprej, obe = grab
    ===================================================================== */
 class SkiInput {
+  static STICK = 58;
   constructor() {
     this.keys = new Set();
     this.pads = { l: null, r: null };
@@ -872,7 +873,7 @@ class SkiInput {
       this.keys.add(k);
     });
     on(window, "keyup", (e) => this.keys.delete(e.code || e.key));
-    on(window, "blur", () => { this.keys.clear(); this.pads.l = this.pads.r = null; });
+    on(window, "blur", () => { this.keys.clear(); this.pads.l = this.pads.r = null; if (this.stick && this._knob) { this._knob(); this.tuckUp = true; } });
     for (const [side, id] of [["l", "skiPadL"], ["r", "skiPadR"]]) {
       const el = document.getElementById(id);
       on(el, "contextmenu", (e) => e.preventDefault());
@@ -911,17 +912,27 @@ class SkiInput {
     }
     const click = (id, key) => on(document.getElementById(id), "click", () => { this[key] = true; });
     click("skiRewind", "rewindPressed"); click("skiCam", "camPressed"); click("skiLift", "liftPressed"); click("skiSnack", "snackPressed"); click("skiMapBtn", "mapPressed"); click("skiExit", "exitPressed"); click("skiBack", "backPressed");
-    // Smuk: dotik vklopi ali izklopi, daljši pritisk velja, dokler držiš
-    const tk = document.getElementById("skiTuck"); let tkT = 0; on(tk, "contextmenu", (e) => e.preventDefault());
-    on(tk, "pointerdown", (e) => { e.preventDefault(); try { tk.setPointerCapture(e.pointerId); } catch (err) { /* */ } tkT = this.now(); this.tuckPressed = true; this.pads.l = this.pads.r = null; });
-    on(tk, "pointerup", () => { if (tkT && this.now() - tkT > 420) this.tuckUp = true; tkT = 0; }); on(tk, "pointercancel", () => { if (tkT) this.tuckUp = true; tkT = 0; });
+    // Smuk = krmilna ročica: drži za smuk, vleci levo/desno za zavoj, dol za zavoro, gor za skok; kratek dotik smuk vklopi ali izklopi
+    const tk = document.getElementById("skiTuck"); on(tk, "contextmenu", (e) => e.preventDefault());
+    const knob = (v) => tk.style.setProperty("--dx", v.toFixed(1) + "px");
+    on(tk, "pointerdown", (e) => { e.preventDefault(); if (this.stick) return; try { tk.setPointerCapture(e.pointerId); } catch (err) { /* */ } this.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: this.now(), moved: false, popped: false }; this.tuckPressed = true; tk.classList.add("hold"); });
+    on(tk, "pointermove", (e) => {
+      const p = this.stick; if (!p || p.id !== e.pointerId) return; p.x = e.clientX; p.y = e.clientY;
+      const L = SkiInput.STICK + 8; if (p.x - p.x0 > L) p.x0 = p.x - L; else if (p.x0 - p.x > L) p.x0 = p.x + L;      // središče sledi prstu: zasuk v drugo smer prime takoj
+      const dx = p.x - p.x0, dy = p.y - p.y0; if (Math.hypot(dx, dy) > 9) p.moved = true;
+      if (!this.air && !p.popped && -dy > 42 && -dy > Math.abs(dx) * 1.3) { p.popped = true; this.pop = 0.9; } if (dy > -14) p.popped = false;
+      knob(clamp(dx, -SkiInput.STICK, SkiInput.STICK) * 0.33);
+    });
+    const tkUp = (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; this.stick = null; knob(0); tk.classList.remove("hold"); if (p.moved || this.now() - p.t > 420) this.tuckUp = true; else this.tuckTap = true; };
+    for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(tk, n, tkUp);
+    this._knob = () => { this.stick = null; knob(0); tk.classList.remove("hold"); };
     on(tk, "click", (e) => { if (!e.detail) this.tuckPressed = true; });
   }
 
   detach() {
     for (const [el, ev, fn, opt] of this._bound) el.removeEventListener(ev, fn, opt);
     this._bound = [];
-    this.keys.clear();
+    this.keys.clear(); if (this._knob) this._knob();
     this.pads = { l: null, r: null };
     this.pop = 0;
   }
@@ -960,6 +971,15 @@ class SkiInput {
           const out = (l ? p.x0 - p.x : p.x - p.x0) / 75;
           steer += s * clamp(lerp(0.34, 0.74, clamp((now - p.t) / 320, 0, 1)) + out, 0.12, 1);
         }
+      }
+    }
+    const q = this.stick;
+    if (q) {
+      touch = true; const dx = q.x - q.x0, dy = q.y - q.y0;
+      if (!this.air) {      // čez prelom ostane smučar miren: obrati so samo na levi in desni polovici zaslona
+        const u = clamp((Math.abs(dx) - 4) / (SkiInput.STICK - 4), 0, 1);
+        steer -= Math.sign(dx) * (u * 0.65 + u * u * 0.35);      // blizu sredine nežno, na robu polno
+        if (dy > 48 && dy > Math.abs(dx) * 0.8) brake = true;
       }
     }
     if (typeof navigator !== "undefined" && navigator.getGamepads) {
@@ -1542,8 +1562,9 @@ class SkiMode {
     if (I.rewindPressed) { I.rewindPressed = false; if (!this.sar || this.sar.phase === "go") this.rewind(); }
     if (I.camPressed) { I.camPressed = false; this.cycleCamera(); }
     if (I.liftPressed) { I.liftPressed = false; if (this.sar && this.sar.phase !== "go") { /* s sanmi ne na žičnico */ } else if (this.state === "run" && !this.race && this.world.plaza && plzK(this.pos.x, this.pos.z) < 1.75) this.goPlaza(); else this.takeLift(); }
-    if (I.tuckPressed) { I.tuckPressed = false; if (this.state === "run") { this.tuckOn = !this.tuckOn; I.used.tuck = (I.used.tuck || 0) + 1; if (this.opts.onCue) this.opts.onCue("tap"); } }
+    if (I.tuckPressed) { I.tuckPressed = false; if (this.state === "run") { I.tkWas = this.tuckOn; this.tuckOn = I.stick || I.tuckTap || I.tuckUp ? true : !this.tuckOn; I.used.tuck = (I.used.tuck || 0) + 1; if (this.opts.onCue) this.opts.onCue("tap"); } }
     if (I.tuckUp) { I.tuckUp = false; this.tuckOn = false; }
+    if (I.tuckTap) { I.tuckTap = false; if (I.tkWas) this.tuckOn = false; }
     if (I.backPressed) { I.backPressed = false; this.backToPiste(); if (!this.active) return; }
     this._conditions(false, dt);
     if (I.snackPressed) { I.snackPressed = false; if (!this.sar || this.sar.phase === "go") this.goPlaza(); }
@@ -1552,6 +1573,7 @@ class SkiMode {
       // naravnost = samodejno jajce
       const sp = this.vel.length();
       if (inp.brake || (this.skid > 1 && sp > 6)) this.tuckOn = false;      // zavora ali oddrsavanje vzravna
+      else if (I.stick && !I.override && this.skid < 0.5) this.tuckOn = true;      // dokler držiš gumb, se smučar vrne v smuk
       if (this.tuckOn && this.onGround) inp.tuck = true;
       if (this.sar) this._sarInput(inp);
       if (this.live) this._liveInput(inp);
@@ -1658,7 +1680,7 @@ class SkiMode {
       } else {
         this.brakeSide = 0;
         // polmer zavoja: pri isti obremenitvi robnika raste s kvadratom hitrosti
-        const rate = Math.min(2.9, 15.5 / Math.max(5, speed)) * (1 - 0.22 * (this.tired || 0)) * (inp.tuck ? 0.5 : 1) * (surf === "powder" ? 0.82 : 1);
+        const rate = Math.min(2.9, 15.5 / Math.max(5, speed)) * (1 - 0.22 * (this.tired || 0)) * (inp.tuck ? lerp(0.62, 0.84, Math.abs(st)) : 1) * (surf === "powder" ? 0.82 : 1);
         const align = slip * sgn * 4.2 * clamp(speed / 4, 0, 1) * (1 - Math.abs(st) * 0.62);
         want = st * rate + align;
       }
@@ -1684,7 +1706,7 @@ class SkiMode {
       if (rock > 0.6) mk += rock * 0.25;
       mk += Math.abs(this.lean) * 0.022;
       if (this.tired > 0.66) mk += 0.34 * (this.tired - 0.66) * 3 * sstep(7, 13, speed);   // prazen smučar pelje počasi
-      const drag = SKI.airDrag * (inp.tuck ? SKI.tuckDragMult : 1) * speed * speed / SKI.mass;
+      const drag = SKI.airDrag * (inp.tuck ? lerp(SKI.tuckDragMult, 1, 0.45 * Math.abs(st)) : 1) * speed * speed / SKI.mass;
       const ns = Math.max(0, speed - (mk * N + drag) * dt);
       if (speed > 0) vel.multiplyScalar(Math.min(ns, SKI.maxSpeedKmh / 3.6) / speed);
       speed = ns;
