@@ -76,10 +76,17 @@ function skierReal() {
   const k = []; for (const s of [-1, 1]) k.push(PM(10, P(Box(0.085, 0.018, 1.5), 0x22262c, s * 0.14, 0.012, 0.08)), PM(10, P(Box(0.085, 0.018, 0.2), 0x22262c, s * 0.14, 0.045, 0.91, -0.35)), PM(10, P(Box(0.07, 0.04, 0.32), 0x5b6573, s * 0.14, 0.04, 0.02)), pipe([[s * 0.36, 0.86, 0.4], [s * 0.42, 0.18, -0.25]], 0.009, 0x9aa0a8, 5));
   const g = mergeGeos([b, h, ...k]); g.userData.guest = true; return g;
 }
+/** Barva avta samo na laku; luči, gume, platišča in tablice ohranijo svojo */
+function carPaintMat(vc) {
+  const m = vc.clone(); m.onBeforeCompile = (sh, r) => { vc.onBeforeCompile(sh, r); sh.vertexShader = sh.vertexShader.replace("#include <color_vertex>", `#include <color_vertex>
+    #if defined(USE_INSTANCING_COLOR) && defined(USE_COLOR)
+      if (min(color.r, min(color.g, color.b)) < 0.985) vColor = color;
+    #endif`); }; m.customProgramCacheKey = () => "carpaint-1"; return m;
+}
 /** Bližnji ljudje: nekaj podrobnih postav, ki zamenjajo preproste v bližini kamere */
 Object.assign(World3D.prototype, {
   _nearBegin() {
-    if (!this.renderer) return; if (!this._near) { const cap = { 2500: 0, 7000: 16, 14000: 40, 24000: 70 }[this.q.trees] || 16; this._near = [riderReal, skierReal, carGeometry].map((f) => { const m = new THREE.InstancedMesh(f(), f === carGeometry ? this.mats.vc : this.mats.guest, Math.max(1, cap)); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; m.setColorAt(0, _c.set(0xffffff)); this.scene.add(m); return { m, n: 0, cap }; }); }
+    if (!this.renderer) return; if (!this._near) { const cap = { 2500: 0, 7000: 16, 14000: 40, 24000: 70 }[this.q.trees] || 16; this._near = [riderReal, skierReal, carGeometry].map((f) => { const m = new THREE.InstancedMesh(f(), f === carGeometry ? carPaintMat(this.mats.vc) : this.mats.guest, Math.max(1, cap)); m.frustumCulled = false; m.count = 0; m.castShadow = this.renderer.shadowMap.enabled; m.setColorAt(0, _c.set(0xffffff)); this.scene.add(m); return { m, n: 0, cap }; }); }
     for (const q of this._near) q.n = 0;
   },
   /** true: narisan podrobno, preprosti naj izgine */

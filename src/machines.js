@@ -113,7 +113,15 @@ function workerGeo() {
   const g = mergeGeos([hue(guestGeo(1, 0.7), [[GC.white, 0xe8601a], [GC.trim, 0xe4ec5a], [GC.pants, 0x2b3a4a]]), hue(headGeo(false, 0.7, true), [[GC.helm, 0xf2c21e]])]); g.scale(1.02, 1.02, 1.02); return g;
 }
 /** Avto za daljavo */
-const carLite = () => { const g = mergeGeos([PM(18, P(Box(1.8, 0.62, 4.3), 0xffffff, 0, 0.62, 0)), PM(17, P(Box(1.6, 0.52, 2.5), 0x1a2029, 0, 1.18, -0.5)), PM(18, P(Box(1.5, 0.07, 1.9), 0xffffff, 0, 1.47, -0.6)), PM(14, P(Box(1.86, 0.4, 0.62), 0x141619, 0, 0.32, 1.34)), PM(14, P(Box(1.86, 0.4, 0.62), 0x141619, 0, 0.32, -1.32))]); return g; };
+/** Oddaljen avto: ista silhueta (nos, poševna stekla, streha, kolesa) z malo trikotniki */
+const carLite = () => {
+  const bend = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = f(p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, v[0], v[1], v[2]); } g.computeVertexNormals(); return g; };
+  const body = bend(P(new THREE.BoxGeometry(1.82, 0.72, 4.3, 1, 1, 4), 0xffffff, 0, 0.62, 0), (x, y, z) => { const e = Math.abs(z) > 2; return [x * (e ? 0.88 : 1), y > 0.9 ? (z > 2 ? 0.8 : z > 1 ? 0.95 : 1.0) : e ? 0.36 : 0.24, z]; });
+  const cab = bend(P(Box(1.62, 0.46, 3.0), 0x1a2029, 0, 1.23, -0.5), (x, y, z) => y > 1.2 ? [x * 0.84, 1.47, z > 0 ? 0.12 : -1.66] : [x, 0.98, z > 0 ? 1.0 : -2.02]);
+  const roof = bend(P(Box(1.4, 0.05, 1.8), 0xffffff, 0, 1.49, -0.77), (x, y, z) => [x, y, z]);
+  const a = [PM(18, body), PM(17, cab), PM(18, roof)]; for (const z of [-1.32, 1.34]) a.push(PM(14, P(Cyl(0.33, 0.33, 1.86, 9), 0x141619, 0, 0.33, z, 0, 0, Math.PI / 2)));
+  return mergeGeos(a);
+};
 /** Velik kos razreži na polja, da se zunaj vidnega polja ne riše (neindeksirana ali indeksirana geometrija, isti podatki) */
 function cullSplit(mesh, cell) {
   const g = mesh.geometry, p = g.attributes.position, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.count, B = new Map(); for (let i = 0; i < n; i += 3) { const a = ix ? ix[i] : i, k = Math.floor(p.getX(a) / cell) + "," + Math.floor(p.getZ(a) / cell); let l = B.get(k); if (!l) B.set(k, (l = [])); if (ix) l.push(ix[i], ix[i + 1], ix[i + 2]); else l.push(i, i + 1, i + 2); }

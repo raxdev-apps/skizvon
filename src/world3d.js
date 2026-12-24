@@ -3198,6 +3198,17 @@ class World3D {
     }
   }
 
+  /** Najbližji parkirani avtomobili so podrobni, preprosti se tam skrijejo */
+  _nearParking() {
+    const c = this.camera.position, near = this._near && this._near[2]; if (!near) return;
+    const max = Math.floor(near.cap * 0.6), scan = (this._npN = (this._npN || 0) + 1) % 10 === 1;
+    if (scan) { const all = []; for (const lot of this.parkingLots) { lot._want = []; if (!max || Math.hypot(lot.x - c.x, lot.z - c.z) > 60 + lot.size) continue; lot.cars.updateWorldMatrix(true, false); for (let i = 0; i < lot.shown; i++) { const si = lot.order[i], s = lot.slots[si], d = _v1.set(s.x, 0.15, s.z).applyMatrix4(lot.cars.matrixWorld).distanceToSquared(c); if (d < 3600) all.push([d, lot, si]); } } all.sort((p, q) => p[0] - q[0]); for (const e of all.slice(0, max)) e[1]._want.push(e[2]); }
+    for (const lot of this.parkingLots) {
+      const w = lot._want || []; if (scan) { const key = w.slice().sort().join(); if (key !== (lot._key || "")) { lot._key = key; lot._drawn = -1; } }
+      for (const si of w) { const s = lot.slots[si]; _m4.compose(_v1.set(s.x, 0.15, s.z), _q.setFromAxisAngle(_up, s.yaw), _sc.set(1, 1, 1)).premultiply(lot.cars.matrixWorld); lot.cars.getColorAt(si, _c); this._nearPut(2, _m4, _c); }
+    }
+  }
+
   _updateParking(dt) {
     for (const lot of this.parkingLots) {
       if (lot.shown === lot.target && lot._drawn === lot.shown) continue;
@@ -3207,7 +3218,7 @@ class World3D {
       for (let i = 0; i < lot.slots.length; i++) {
         const si = lot.order[i];
         const s = lot.slots[si];
-        if (i < lot.shown) {
+        if (i < lot.shown && !(lot._want && lot._want.includes(si))) {
           _m4.compose(_v1.set(s.x, 0.15, s.z), _q.setFromAxisAngle(_up, s.yaw), _sc.set(1, 1, 1));
           lot.cars.setMatrixAt(si, _m4);
         } else lot.cars.setMatrixAt(si, _zero);
@@ -4171,7 +4182,7 @@ class World3D {
     this._nearBegin(); for (const L of this.lifts.values()) this._updateLift(L, sdt);
     this._updateCrowd(sdt);
     this._updatePlaza(dt); this._updateLife(dt); this._updateSun(dt);
-    this._updateParking(dt);
+    this._nearParking(); this._updateParking(dt);
     this._updateGroomers(sdt); this._updateGuns(dt);
     this._updateHelicopter(dt);
     this._updateTraffic(sdt); this._nearEnd();
