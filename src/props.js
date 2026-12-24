@@ -47,7 +47,10 @@ Object.assign(World3D.prototype, {
       for (let i = 0; i < k; i++) { const s = i ? 0.35 + rng() * 0.7 : 1 + rng() * 1.3, a = rng() * 6.283, l = i ? 1.6 + rng() * 5 : 0, X = x + Math.cos(a) * l, Z = z + Math.sin(a) * l; R.push({ x: X, z: Z, y: gy(X, Z), s, t: Math.floor(rng() * 3), rot: rng() * 6.283 , tilt: (rng() - 0.5) * 0.5, r: s * 0.95 }); }
     }
   },
+  /** Pravi ljudje: naložijo se po teksturah, do tedaj stojijo preprosti */
+  _loadPeople() { if (this.people || this._pplT || !this.renderer || this.q.trees <= 2500) return; this._pplT = true; fetch("./mat/people.bin").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((ab) => { this.people = createPeople(this.scene, this.q.trees <= 7000, ab); }).catch(() => { this._pplT = false; }); },
   _propsReady() {
+    this._loadPeople();
     if (!this.renderer || !this.rocks || this._rockM) return; const cast = this.renderer.shadowMap.enabled;
     this._rockM = ["rockA", "rockB", "rockC"].map((k, t) => { const L = this.rocks.filter((r) => r.t === t), G = PROPS.geo[k], S = [1.35, 0.95, 7][t];
       for (const r of L) r.M = new THREE.Matrix4().compose(new THREE.Vector3(r.x, r.y - r.s * [0.2, 0.42, 0.14][t], r.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.tilt, r.rot, r.tilt * 0.6)), new THREE.Vector3(1, 1, 1).multiplyScalar(r.s * S));

@@ -198,14 +198,25 @@ Object.assign(World3D.prototype, {
     return d > reach * 7 ? 0 : (1 / (1 + k * k)) * (1 - smoothstep(reach * 4.5, reach * 7, d)) * Math.min(1, this.partyK() * 1.3) * [0.6, 0.75, 1, 1][this.plaza.level - 1];
   },
 
+  /** Gostje kot pravi ljudje: klepet, pijača, ples, sedenje */
+  _realPlaza(p, n, K, T) {
+    const beat = T * Math.PI * (128 / 60), cam = this.camera.position;
+    for (let i = 0; i < n; i++) {
+      const w = p.who[i]; if (!w.look) { w.look = peopleLook(mulberry32(i * 977 + 13)); w.act = w.sit ? PACT.sit : w.pose === 2 ? PACT.dance : w.pose === 1 ? (i % 9 === 0 ? PACT.text : PACT.talk) : PACT.drink; }
+      if (this.skiFocus && Math.hypot(w.x - cam.x, w.z - cam.z) < 2.2) continue;
+      const dn = w.act === PACT.dance || (w.dance > 0.5 && K > 0.5); this.people.put(w.x, w.y - (w.sit ? 0.0 : 0), w.z, w.a + (w.sit ? 0 : Math.sin(T * 0.12 + w.ph) * 0.35), dn ? PACT.dance : w.act, dn ? beat + (i % 3) * 0.12 : T + w.ph * 9, dn ? 0.55 + 0.45 * Math.min(1, K) : 1, w.look, w.h);
+    }
+  },
+
   _updatePlaza(dt) {
     const p = this.plaza; if (!p) return;
-    const K = this.partyK(), cam = this.camera.position, dist = Math.hypot(cam.x - PLZ.x, cam.y - p.y, cam.z - PLZ.z), T = this.time, N = this.night || 0;
+    const K = this.partyK(), cam0 = this.camera, cam = this.camera.position, dist = Math.hypot(cam.x - PLZ.x, cam.y - p.y, cam.z - PLZ.z), T = this.time, N = this.night || 0;
     const want = Math.round(p.who.length * clamp(K, 0, 1) * clamp((this.sunK ? 0.8 : this.skiFocus ? 0.55 : 0.12) + this.guests / 260, 0, 1));
     p.n = p.n === undefined ? want : p.n + clamp(want - p.n, -dt * 14, dt * 14);
-    const n = Math.max(0, Math.round(p.n)); for (const q of p.sets) q.b.visible = q.h.visible = q.n > 0 && dist < 3200;
+    const n = Math.max(0, Math.round(p.n)), real = this.people && this.q.trees > 2500 && dist < (this._lite ? 150 : 260); for (const q of p.sets) q.b.visible = q.h.visible = !real && q.n > 0 && dist < 3200;
+    if (this.people) { this.people.begin(cam0, this._lite); if (real) this._realPlaza(p, n, K, T); this.people.end(); if (real) p._n = -1; }
     p._t = (p._t || 0) + dt;
-    if (n && (p._n !== n || (dist < 520 && p._t > (dist < 160 ? 0 : 0.05)))) {
+    if (!real && n && (p._n !== n || (dist < 520 && p._t > (dist < 160 ? 0 : 0.05)))) {
       p._t = 0; p._n = n; for (const q of p.sets) q.n = 0; const beat = T * Math.PI * 2 * (128 / 60);
       for (let i = 0; i < n; i++) {
         const w = p.who[i], b = w.dance * Math.min(1, K * 1.4), jump = b > 0.6 ? Math.abs(Math.sin(beat / 2 + (i % 3 ? 0 : 0.5))) * 0.22 * b : 0;
