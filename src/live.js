@@ -3,11 +3,11 @@
    nasprotniki (pravi posnetki voženj ali računalniški tempo).
    ===================================================================== */
 const LIVE = [
-  { id: "smuk", no: 1, pf: [68,134,176,221,267,307,352,392,435,483,528,579,631,671,717,766,816,875,946], kind: "downhill", from: "Zvoh", long: true, top: true, dr: 3.2, cut: 1585, set: "sun", hour: 11, step: 70, half: 5.5, amp: 11, w: 34, gold: 110, col: "#d3222e" },
-  { id: "svsl", no: 2, pf: [76,149,203,281,342,416,479,527,589,635,683,714,756,796,826,864,892,931,971], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
-  { id: "vsl", no: 3, pf: [88,141,200,240,293,335,388,432,489,529,582,622,678,718,774,816,871,915,968], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 35, col: "#1f62e0" },
-  { id: "sl", no: 4, pf: [70,116,159,199,237,271,313,341,381,421,459,492,523,568,601,634,667,699,744], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 34, col: "#1f9d57" },
-  { id: "noc", no: 5, pf: [78,129,178,246,289,326,361,411,449,486,535,570,607,649,702,739,778,828,868], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 38, col: "#8b46d6" }
+  { id: "smuk", no: 1, pf: [76,147,190,230,269,305,347,394,431,471,510,557,611,649,697,745,801,862,940], kind: "downhill", from: "Zvoh", long: true, top: true, cut: 1585, set: "sun", hour: 11, step: 70, half: 5.5, amp: 11, w: 34, gold: 92, col: "#d3222e" },
+  { id: "svsl", no: 2, pf: [77,150,201,275,335,408,468,519,583,628,676,706,746,788,818,856,883,924,968], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
+  { id: "vsl", no: 3, pf: [73,117,164,195,234,268,316,353,402,473,550,606,682,724,778,814,875,920,973], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 41, col: "#1f62e0" },
+  { id: "sl", no: 4, pf: [83,137,187,233,277,317,367,398,444,489,527,561,603,723,768,808,845,881,930], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 33, col: "#1f9d57" },
+  { id: "noc", no: 5, pf: [77,124,170,233,272,306,338,386,474,528,584,619,659,731,788,830,867,915,956], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 40, col: "#8b46d6" }
 ];
 const LIVE_MED = { gold: 1, silver: 1.06, bronze: 1.16 };
 
@@ -27,7 +27,7 @@ const SkiLive = {
     this._liveOff(); this._endRace(); this._hideResult(); this._sarEnd(); this.tour = null; this.at = null; this.coach = null; this._coachShow();
     const w = this.world, rec = this.liveRec(C); w.liveRace = true; w.liveClear = C.set === "sun" || C.set === "ice"; this.markers = []; this.piste = rec; this.free = false; this._conditions(true); this._resetRun(3); const q = this._pointAt(24); this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z); this.vel.set(0, 0, 0); this.progressIdx = 0; this.camAng = null;
     this.live = { C, rec, cd: C.top && !o0.quick ? 11.4 : 3.6, show: C.top && !o0.quick, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R;
-    const lead = [...R].sort((a, b) => a.time - b.time)[0]; this.race.best = lead ? gates.map((g) => this._rivalAt(lead, g.along)) : null; this._hud.hud.classList.add("lsk"); this._hud.title.classList.remove("on"); this._tt = 0; return { ok: true };
+    const lead = [...R].sort((a, b) => a.time - b.time)[0]; this.race.best = lead ? gates.map((g) => this._rivalAt(lead, g.along)) : null; this._hud.hud.classList.add("lsk"); this.setCtl(); this._hud.title.classList.remove("on"); this._tt = 0; return { ok: true };
   },
 
   _liveGates(C, rec) {
@@ -43,11 +43,31 @@ const SkiLive = {
     const gm = buildGates(gl, (a, b) => this.gy(a, b), this.envT); grp.add(gm.mesh);
     // modri črti ob idealni liniji, kot na tekmah svetovnega pokala
     if (C.kind !== "slalom") for (const s of [-1, 1]) { const pts = []; for (let a = 16; a < L - 16; a += 3) { let j = gates.findIndex((q) => q.along >= a); if (j < 0) j = gates.length; const A = gates[j - 1] || { along: 11, off: 0 }, E = gates[j] || { along: L - 14, off: 0 }, k = clamp((a - A.along) / (E.along - A.along || 1), 0, 1), q = this._pointAt(a), o = lerp(A.off, E.off, k * k * (3 - 2 * k)) + s * (C.half - 0.35); pts.push([q.x + q.nx * o, q.z + q.nz * o]); } grp.add(this._dyeLine(pts, 0.115, 0x1a5fe0, 0.55)); }
+    this._raceDress(C, rec, gates, grp);
     // startna hišica z rampo, ciljni lok
     const en = getLanguage() !== "sl", s0 = this._pointAt(11), sa = buildArch(6.6, 5.7, 0x1450d8, "START", this.envT); sa.position.set(s0.x, this.gy(s0.x, s0.z), s0.z); sa.rotation.y = Math.atan2(s0.tx, s0.tz); grp.add(sa);
     const e = this._pointAt(L - 14), hw = 8.5, fa = buildArch(hw, 6.6, 0xd3222e, en ? "FINISH" : "CILJ", this.envT); fa.position.set(e.x, this.gy(e.x, e.z), e.z); fa.rotation.y = Math.atan2(e.tx, e.tz); grp.add(fa);
     for (const o of [0, 0.9]) grp.add(this._dye(e.x - e.nx * hw + e.tx * o, e.z - e.nz * hw + e.tz * o, e.x + e.nx * hw + e.tx * o, e.z + e.nz * hw + e.tz * o, 0.55, o ? 0xe02440 : 0x222433, 0.8));
     this.root.add(grp); this.course.gates = gates; this.race = { p: rec, kind: C.kind, along: 0, grp, gm, t: 0, missed: 0, passed: 0, next: 0, splits: [], best: null, ref: C.gold }; this.world.skiRacing = true; this.score = this.penalty = 0; this.trickLog = []; this.topSpeed = this.totalAir = 0; this._markNext(); return gates;
+  },
+
+  /** Oprema tekmovalne proge: modre črtice, smrekove vejice na snegu in varnostne mreže. Ob njih oko zazna hitrost. */
+  _raceDress(C, rec, gates, grp) {
+    const L = rec.length, rng = ((q) => () => { q = (q + 0x6d2b79f5) | 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(C.no * 977), off = (a) => { let j = gates.findIndex((q) => q.along >= a); if (j < 0) j = gates.length; const A = gates[j - 1] || { along: 11, off: 0 }, E = gates[j] || { along: L - 14, off: 0 }, k = clamp((a - A.along) / (E.along - A.along || 1), 0, 1); return lerp(A.off, E.off, k * k * (3 - 2 * k)); };
+    const v = [], c = [], ix = [], quad = (P, col) => { const o = v.length / 3; for (const p of P) { v.push(p[0], p[1], p[2]); c.push(...col); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }, col = new THREE.Color(), rgb = (h) => { col.set(h); return [col.r, col.g, col.b]; }, Y = (x, z) => this._groundY(x, z) + 0.05;
+    const blue = rgb(0x2a6bf0), H = C.half, tw = [rgb(0x23402a), rgb(0x2f5233), rgb(0x4a3a26)];
+    if (C.kind !== "slalom") for (let a = 24; a < L - 20; a += 9) { const p = this._pointAt(a), o = off(a); for (const s of [-1, 1]) { const u0 = o + s * (H - 0.35), u1 = u0 + s * 1.5, P = [[u0, -0.11], [u1, -0.11], [u1, 0.11], [u0, 0.11]].map(([u, t]) => { const x = p.x + p.nx * u + p.tx * t, z = p.z + p.nz * u + p.tz * t; return [x, Y(x, z), z]; }); quad(P, blue); } }
+    for (let a = 14; a < L - 14; a += 0.4) { const p = this._pointAt(a), u = off(a) + (rng() - 0.5) * 2 * (H + 3.5), t = rng() * 0.6, x = p.x + p.nx * u + p.tx * t, z = p.z + p.nz * u + p.tz * t, q = rng() * 6.283, l = 0.035 + rng() * 0.06, w = 0.007 + rng() * 0.008, dx = Math.cos(q), dz = Math.sin(q), y = Y(x, z); quad([[x - dx * l - dz * w, y, z - dz * l + dx * w], [x + dx * l - dz * w, y, z + dz * l + dx * w], [x + dx * l + dz * w, y, z + dz * l - dx * w], [x - dx * l + dz * w, y, z - dz * l - dx * w]], tw[Math.floor(rng() * 3)]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(v.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 })); m.receiveShadow = true; m.frustumCulled = false; grp.add(m);
+    // tik pred kamero se mreža mehko umakne, da ne zakrije smučarja
+    const near = (M) => { M.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n float nD = smoothstep(5.5, 10.5, length(vViewPosition)), nH = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (nH >= nD) discard;"); }; M.customProgramCacheKey = () => "liveNear1"; };
+    // mreže B: v odsekih po 40 do 70 m, kjer ob progi ni žičnic, hiš in drugih prog
+    const nv = [], nu = [], ni = [], posts = []; let run = 0; const W = Math.min(C.w / 2 - 1.5, H + (C.kind === "downhill" ? 9.5 : 7.5));
+    for (const s of [-1, 1]) { let prev = null, len = 0, gap = s > 0 ? 30 : 0; for (let a = 150; a < L - 60; a += 3) { if (gap > 0) { gap -= 3; prev = null; continue; } const p = this._pointAt(a), o = off(a) * 0.35 + s * W, x = p.x + p.nx * o, z = p.z + p.nz * o; if (this._nearObstacle(x, z, 2.2) || rec.points.some((q, i) => Math.abs(rec.cum[i] - a) > 40 && Math.hypot(q.x - x, q.z - z) < W * 0.8)) { prev = null; gap = 12; continue; }
+      const y = this._groundY(x, z), b = nv.length / 3; nv.push(x, y, z, x, y + 1.75, z); nu.push(run, 0, run, 1); if (prev !== null) ni.push(prev, prev + 1, b, prev + 1, b + 1, b); prev = b; run += 1.5; posts.push([x, y, z]); len += 3; if (len > 42 + rng() * 34) { len = 0; gap = 24 + rng() * 40; } } }
+    if (ni.length) { const n = new THREE.BufferGeometry(); n.setAttribute("position", new THREE.Float32BufferAttribute(nv, 3)); n.setAttribute("uv", new THREE.Float32BufferAttribute(nu, 2)); n.setIndex(ni); n.computeVertexNormals(); const nm = new THREE.Mesh(n, new THREE.MeshStandardMaterial({ color: 0xe5352b, map: this.world.netTex(), transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, roughness: 0.9 })); nm.frustumCulled = false; near(nm.material); grp.add(nm);
+      const pg = new THREE.CylinderGeometry(0.028, 0.034, 2, 5); pg.translate(0, 0.95, 0); const im = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.6 }), posts.length); posts.forEach((p, i) => im.setMatrixAt(i, _m4.makeTranslation(p[0], p[1], p[2]))); near(im.material); im.frustumCulled = false; im.castShadow = true; grp.add(im); }
   },
 
   /** Nasprotnik: posnetek vožnje ali tempo po idealni črti skozi vrata */
@@ -71,6 +91,10 @@ const SkiLive = {
     const mix = (a, b, k) => { k = k * k * (3 - 2 * k); return [0, 1].map((i) => a[i].map((v, j) => lerp(v, b[i][j], k))).concat(lerp(a[2], b[2], k)); }; let q; if (u < 0.52) q = mix(A, B, u / 0.52); else if (u < 0.8) { const k = (u - 0.52) / 0.28; q = mix(D, [[D[0][0] + fz * 1.1, D[0][1] + 0.25, D[0][2] - fx * 1.1], D[1], D[2]], k); } else q = mix(D, E, (u - 0.8) / 0.2);
     if (u >= 0.8) { const k = (u - 0.8) / 0.2, e = k * k * (3 - 2 * k), a = Math.PI * e, R = 5.4, a0 = Math.atan2(sx - P.x, sz - P.z), a1 = V.yaw + Math.PI, da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), an = a0 + da * e; void a; const x = P.x + Math.sin(an) * R, z = P.z + Math.cos(an) * R; q[0] = [x, g(x, z, lerp(D[0][1], E[0][1], e)), z]; }
     cam.position.set(...q[0]); cam.fov = q[2]; cam.updateProjectionMatrix(); cam.lookAt(...q[1]);
+  },
+  /** Način krmiljenja na tekmi: en palec, dva palca ali gumba */
+  setCtl(m) {
+    const on = m !== null, c = SkiMode.ctl || "one", h = this._hud.hud; this.input.live = on ? c : null; this.input.brk = false; if (this.input._knob) this.input._knob(); this.input.pads = { l: null, r: null }; if (h) for (const k of ["one", "two", "btn"]) h.classList.toggle("ctl-" + k, on && k === c);
   },
   _liveInput(inp) { const V = this.live; if (V.cd > 0 || !this.race) { inp.steer = 0; inp.brake = true; inp.tuck = inp.jump = inp.jumpPressed = false; inp.pop = 0; this.tuckOn = false; } },
   _liveTick(dt) {
@@ -110,7 +134,7 @@ const SkiLive = {
     this.camLook = null; this.camAng = null; if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
   },
 
-  _liveOff() { const V = this.live, LI = document.getElementById("liveIn"); if (LI) LI.className = ""; if (this._hud.hud) this._hud.hud.classList.remove("intro"); this.world.liveRace = this.world.liveClear = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); }
+  _liveOff() { const V = this.live, LI = document.getElementById("liveIn"); if (LI) LI.className = ""; if (this._hud.hud) this._hud.hud.classList.remove("intro"); this.world.liveRace = this.world.liveClear = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); this.setCtl(null); }
 };
 Object.defineProperties(SkiMode.prototype, Object.getOwnPropertyDescriptors(SkiLive));
 SkiMode.LIVE = LIVE; SkiMode.LIVE_MED = LIVE_MED;

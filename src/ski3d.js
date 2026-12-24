@@ -921,21 +921,24 @@ class SkiInput {
     // Smuk = drsnik: palec kamor koli na tirnico, gumb mu sledi; levo/desno zavija, dol zavira; ko spustiš, ostaneš v smuku, kratek dotik ga izklopi
     const tk = document.getElementById("skiTuck"), rail = document.getElementById("skiRail"), hold = (v) => { for (const e of [tk, rail]) if (e) e.classList.toggle("hold", v); };
     const knob = (v) => tk.style.setProperty("--dx", v.toFixed(1) + "px");
-    const range = () => { const a = rail ? rail.getBoundingClientRect().width : 0, b = tk.offsetWidth; return clamp((a - b) / 2 - 2, 44, 104); };
+    const ring = document.getElementById("skiRing");
+    const range = () => { if (this.live) return clamp(window.innerWidth * 0.2, 72, 130); const a = rail ? rail.getBoundingClientRect().width : 0, b = tk.offsetWidth; return clamp((a - b) / 2 - 2, 44, 104); };
     const drag = (p) => {
       const L = p.r; if (p.x - p.x0 > L) p.x0 = p.x - L; else if (p.x0 - p.x > L) p.x0 = p.x + L;      // središče sledi prstu: zasuk v drugo smer prime takoj
       const dx = p.x - p.x0, dy = p.y - p.y0; if (Math.hypot(dx, dy) > 9) p.moved = true;
+      if (this.live) { if (ring) { ring.style.setProperty("--kx", (clamp(dx / L, -1, 1) * 46).toFixed(1) + "px"); ring.style.setProperty("--ky", (clamp(dy / 60, 0, 1) * 30).toFixed(1) + "px"); ring.classList.toggle("brk", dy > 52 && dy > Math.abs(dx) * 0.9); } if (!p.up && !this.air && dy < -50 && -dy > Math.abs(dx) * 1.6 && this.now() - p.t0 < 300) { p.up = true; this.pop = 0.85; } if (Math.abs(dy) < 14) p.t0 = this.now(); return; }
       knob(dx); tk.classList.toggle("brk", dy > 52 && dy > Math.abs(dx) * 0.9);
     };
     const zone = document.getElementById("skiZone"), down = (el) => (e) => {
       e.preventDefault(); if (this.stick) return; try { el.setPointerCapture(e.pointerId); } catch (err) { /* */ }
       const b = tk.getBoundingClientRect(), c = b.left + b.width / 2, on = Math.hypot(e.clientX - c, e.clientY - b.top - b.height / 2) < b.width / 2 + 6;
-      this.stick = { id: e.pointerId, x0: on || el === zone ? e.clientX : c, y0: e.clientY, x: e.clientX, y: e.clientY, r: range(), t: this.now(), moved: !on }; this.tuckPressed = true; hold(true); drag(this.stick);
+      this.stick = { id: e.pointerId, x0: on || el === zone ? e.clientX : c, y0: e.clientY, x: e.clientX, y: e.clientY, r: range(), t: this.now(), t0: this.now(), moved: !on }; if (this.live) { this.stick.x0 = e.clientX; this.stick.moved = true; if (this.live === "one" && ring) { ring.style.left = e.clientX + "px"; ring.style.top = e.clientY + "px"; ring.classList.add("on"); } } else this.tuckPressed = true; hold(true); drag(this.stick);
     };
-    const free = () => { this.stick = null; knob(0); hold(false); tk.classList.remove("brk"); };
+    const free = () => { this.stick = null; if (ring) ring.classList.remove("on", "brk"); knob(0); hold(false); tk.classList.remove("brk"); };
     const tkUp = (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; free(); if (!p.moved && this.now() - p.t < 420) this.tuckTap = true; };
     for (const el of [zone, rail, tk]) { on(el, "contextmenu", (e) => e.preventDefault()); on(el, "pointerdown", down(el)); on(el, "pointermove", (e) => { const p = this.stick; if (!p || p.id !== e.pointerId) return; p.x = e.clientX; p.y = e.clientY; drag(p); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(el, n, tkUp); }
     this._knob = free;
+    const bk = document.getElementById("skiBrk"); if (bk) { on(bk, "contextmenu", (e) => e.preventDefault()); on(bk, "pointerdown", (e) => { e.preventDefault(); try { bk.setPointerCapture(e.pointerId); } catch (err) { /* */ } this.brk = true; bk.classList.add("on"); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) on(bk, n, () => { this.brk = false; bk.classList.remove("on"); }); }
     on(tk, "click", (e) => { if (!e.detail) this.tuckPressed = true; });
   }
 
@@ -978,11 +981,12 @@ class SkiInput {
       } else {
         const p = l || r, s = l ? 1 : -1;
         if (!p.jumped) {
-          const out = (l ? p.x0 - p.x : p.x - p.x0) / 75;
-          steer += s * clamp(lerp(0.34, 0.74, clamp((now - p.t) / 320, 0, 1)) + out, 0.12, 1);
+          const out = this.live === "btn" ? 0 : (l ? p.x0 - p.x : p.x - p.x0) / 75;
+          steer += s * clamp((this.live ? lerp(0.38, this.live === "btn" ? 1 : 0.8, clamp((now - p.t) / 380, 0, 1)) : lerp(0.34, 0.74, clamp((now - p.t) / 320, 0, 1))) + out, 0.12, 1);
         }
       }
     }
+    if (this.brk) { brake = true; touch = true; }
     const q = this.stick;
     if (q) {
       touch = true; const dx = q.x - q.x0, dy = q.y - q.y0;
@@ -1589,6 +1593,7 @@ class SkiMode {
       // naravnost = samodejno jajce
       const sp = this.vel.length();
       if (inp.brake || (this.skid > 1 && sp > 6)) this.tuckOn = false;      // zavora ali oddrsavanje vzravna
+      else if (this.live && !I.override) { const s = Math.abs(inp.steer); this.tuckOn = this.tuckOn ? s < 0.66 : s < 0.45 && this.skid < 0.5; }      // tekma: preža pride sama, ko smučka teče; za oster zavoj se smučar dvigne
       else if (I.stick && !I.override && this.skid < 0.5) this.tuckOn = true;      // dokler držiš gumb, se smučar vrne v smuk
       if (this.tuckOn && this.onGround) inp.tuck = true;
       if (inp.tuck) this._assist(inp);
@@ -1637,7 +1642,7 @@ class SkiMode {
   _physics(dt, inp) {
     const pos = this.pos, vel = this.vel, d = this.d;
     this._lastInput = inp;
-    this.steerS = lerp(this.steerS, inp.steer, 1 - Math.exp(-dt * (Math.sign(inp.steer) !== Math.sign(this.steerS) && inp.steer ? 9.5 : Math.abs(inp.steer) > Math.abs(this.steerS) ? 6.8 : 8) * (1 - 0.45 * (this.tired || 0))));
+    this.steerS = lerp(this.steerS, inp.steer, 1 - Math.exp(-dt * (Math.sign(inp.steer) !== Math.sign(this.steerS) && inp.steer ? 9.5 : Math.abs(inp.steer) > Math.abs(this.steerS) ? (this.live ? 9 : 6.8) : 8) * (1 - 0.45 * (this.tired || 0))));
     const info = this.surface.query(pos.x, pos.z, this._qi || (this._qi = {}));
     const onRun = !!info && info.k > 0.5;
     const surf = onRun ? "groomed" : surfaceAt(d, pos.x, pos.z) === "ice" ? "ice" : "powder";
@@ -1698,7 +1703,7 @@ class SkiMode {
       } else {
         this.brakeSide = 0;
         // polmer zavoja: pri isti obremenitvi robnika raste s kvadratom hitrosti
-        const rate = Math.min(2.9, 15.5 / Math.max(5, speed)) * (1 - 0.22 * (this.tired || 0)) * (inp.tuck ? lerp(0.62, 0.84, Math.abs(st)) : 1) * (surf === "powder" ? 0.82 : 1);
+        const rate = Math.min(2.9, (this.live ? 17.5 : 15.5) / Math.max(5, speed)) * (1 - 0.22 * (this.tired || 0)) * (inp.tuck ? (this.live ? lerp(0.5, 0.7, Math.abs(st)) : lerp(0.62, 0.84, Math.abs(st))) : 1) * (surf === "powder" ? 0.82 : 1);
         const align = slip * sgn * 4.2 * clamp(speed / 4, 0, 1) * (1 - Math.abs(st) * 0.62);
         want = st * rate + align;
       }
@@ -1722,9 +1727,12 @@ class SkiMode {
       mk = Math.max(0.014, mk + (onRun ? C.fr : C.fr * 0.6) - this.icy * 0.014);
       const rock = onRun ? 0 : rockiness(d, pos.x, pos.z);
       if (rock > 0.6) mk += rock * 0.25;
-      mk += Math.abs(this.lean) * (this.live && this.live.C.dr ? 0.05 : 0.022);
+      if (this.live) {      // tekmovalni motor: čist rez po robniku skoraj nič ne stane, zdrs in pozen, sunkovit zavoj pa veliko
+        const a = Math.abs(this.latAcc), sk = sstep(0.05, 0.3, as); mk += 0.004 * Math.max(0, a - 5) + sk * 0.11 * clamp(speed / 14, 0, 1); this.clean = lerp(this.clean === undefined ? 1 : this.clean, a > 4 && sk < 0.25 ? 1 : a > 4 ? 0 : 0.5, 1 - Math.exp(-dt * 3));
+        if (a > 6.5) this.pump = Math.min(1, (this.pump || 0) + dt * 1.6 * (1 - sk)); else if (this.pump > 0.3 && a < 3.5) { vel.addScaledVector(_f, sgn * 0.75 * this.pump); this.kick = this.pump; this.pump = 0; } else this.pump = Math.max(0, (this.pump || 0) - dt * 0.6);      // energija iz ukrivljene smučke ob izhodu iz zavoja
+      } else mk += Math.abs(this.lean) * 0.022;
       if (this.tired > 0.66) mk += 0.34 * (this.tired - 0.66) * 3 * sstep(7, 13, speed);   // prazen smučar pelje počasi
-      const drag = (this.live && this.live.C.dr ? lerp(1, this.live.C.dr, sstep(13, 21, speed)) : 1) * SKI.airDrag * (inp.tuck ? lerp(SKI.tuckDragMult, 1, 0.45 * Math.abs(st)) : 1) * speed * speed / SKI.mass;
+      const drag = SKI.airDrag * (inp.tuck ? lerp(this.live ? 0.36 : SKI.tuckDragMult, 1, (this.live ? 0.3 : 0.45) * Math.abs(st)) : this.live ? 0.86 : 1) * speed * speed / SKI.mass;
       const ns = Math.max(0, speed - (mk * N + drag) * dt);
       if (speed > 0) vel.multiplyScalar(Math.min(ns, SKI.maxSpeedKmh / 3.6) / speed);
       speed = ns;
@@ -2359,11 +2367,13 @@ class SkiMode {
     const slope = Math.atan((S(P.x - ax * 10, P.z - az * 10) - S(P.x + ax * 16, P.z + az * 16)) / 26);
     const M = this.camMode, sk = clamp((speed - 3) / 14, 0, 1);
     // kot kamere nad smučarjem: nizko za hrbtom, da je vidna proga naprej; "daleč" je višje
-    const pw = clamp(slope + [0.235, 0.17, 0.6][M] - sk * 0.055, [0.25, 0.19, 0.66][M], 1.05);
+    const fast = clamp((speed - 11) / 20, 0, 1.15); const pw = clamp(slope + [0.235, 0.17, 0.6][M] - sk * 0.055 - (M < 2 ? fast * 0.075 : 0), [0.2, 0.16, 0.66][M], 1.05);
     this.camPitch = this.camPitch === null ? pw : lerp(this.camPitch, pw, ease(1.6));
     this.camZoom = lerp(this.camZoom || sk, sk, ease(2));
     const port = 1 - clamp((cam.aspect - 0.45) / 0.65, 0, 1);
-    const dist = [4.7, 3.5, 19][M] * (1 + port * 0.16) + this.camZoom * 0.35;
+    const fov = 50 + port * 7 + this.camZoom * 6 + (M < 2 ? fast * 24 : clamp((speed - 17) / 18, 0, 1) * 7); this.camFov = lerp(this.camFov || fov, fov, ease(2.4));      // hitreje = širši kot, kamera pa bližje: smučar ostane enako velik, svet pa švigne mimo
+    this.camAcc = lerp(this.camAcc || 0, clamp((speed - (this._spO || speed)) / Math.max(dt, 1e-3), -8, 8), ease(1.6)); this._spO = speed;
+    const dist = M < 2 ? [4.9, 3.7][M] * (1 + port * 0.16) * Math.tan((28.5 + port * 3.5) * Math.PI / 180) / Math.tan(this.camFov * Math.PI / 360) * (1 + this.camAcc * 0.03) : 19 * (1 + port * 0.16) + this.camZoom * 0.35;
     // točka sledenja: smučar, zglajeno; v zraku kamera le delno sledi višini
     const base = _v2.set(P.x, (this.onGround ? P.y : lerp(this._groundY(P.x, P.z), P.y, 0.7)) + 0.9, P.z);
     if (!this.camLook || this.state === "lift" || this.state === "rewind") this.camLook = (this.camLook || new THREE.Vector3()).copy(base);
@@ -2375,9 +2385,9 @@ class SkiMode {
     this.camPos.set(C.x - ax * dist * cp, C.y + dist * sp, C.z - az * dist * cp);
     const g = this.gy(this.camPos.x, this.camPos.z) + 1.15;
     if (this.camPos.y < g) this.camPos.y = g;
-    const fov = 50 + port * 7 + this.camZoom * 8 + clamp((speed - 17) / 18, 0, 1) * 7;
-    if (Math.abs(cam.fov - fov) > 0.02) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.fov - this.camFov) > 0.02) { cam.fov = this.camFov; cam.updateProjectionMatrix(); }
     cam.position.copy(this.camPos);
+    if (M < 2 && this.onGround && this.state === "run" && fast > 0.35) { const q = this.time, a = (fast - 0.35) * 0.02; cam.position.x += Math.sin(q * 47) * a * 0.5 * -az; cam.position.z += Math.sin(q * 47) * a * 0.5 * ax; cam.position.y += (Math.sin(q * 61) + Math.sin(q * 38 + 1)) * a * 0.5; }
     if (this.shake > 0.25 && this.onGround && this.state === "run") {
       const s = (this.shake - 0.25) * 0.022, q = this.time * 30;
       cam.position.x += Math.sin(q * 1.13) * s; cam.position.y += Math.sin(q * 1.71 + 1) * s;
@@ -2385,8 +2395,9 @@ class SkiMode {
     // pogled dvignjen toliko, da je smučar vedno v spodnji tretjini slike
     const down = Math.atan2(cam.position.y - C.y, Math.hypot(cam.position.x - C.x, cam.position.z - C.z)) - Math.atan(lerp(0.27, 0.25, port) * Math.tan(cam.fov * Math.PI / 360));
     cam.lookAt(cam.position.x + ax * 20 * Math.cos(down), cam.position.y - 20 * Math.sin(down), cam.position.z + az * 20 * Math.cos(down));
-    this.camRoll = lerp(this.camRoll || 0, this.onGround && this.state === "run" ? clamp(-this.latAcc * 0.0065, -0.075, 0.075) : 0, ease(3.2)); cam.rotateZ(this.camRoll);
+    this.camRoll = lerp(this.camRoll || 0, this.onGround && this.state === "run" ? clamp(-this.latAcc * 0.0095, -0.13, 0.13) : 0, ease(3.2)); cam.rotateZ(this.camRoll);
     if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
+    this.world.rush = M < 2 && this.state === "run" ? clamp((speed - 15) / 18, 0, 1) : 0;
     SKI_FX.on.value = 1; cam.updateMatrixWorld(); if (this.patch && this.patch.cull) this.patch.cull(cam);
     SKI_FX.cam.value.copy(cam.position);
     SKI_FX.ski.value.set(P.x, P.y + 0.9, P.z);

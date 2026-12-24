@@ -1857,7 +1857,7 @@ const I18N = {
     /* nastavitve */
     "settings.title": "Nastavitve",
     "settings.quality": "Kakovost grafike",
-    "settings.terrainRes": "Podrobnost terena", "tr.128": "Nizka", "tr.256": "Srednja", "tr.384": "Visoka", "tr.512": "Najvišja",
+    "settings.terrainRes": "Podrobnost terena", "ski.brakeBtn": "Zavora", "tr.128": "Nizka", "tr.256": "Srednja", "tr.384": "Visoka", "tr.512": "Najvišja",
     "settings.shadows": "Realistične sence",
     "settings.bloom": "Bleščanje snega",
     "settings.ssao": "Mehke sence v kotih",
@@ -2363,7 +2363,7 @@ const I18N = {
 
     "settings.title": "Settings",
     "settings.quality": "Graphics quality",
-    "settings.terrainRes": "Terrain detail", "tr.128": "Low", "tr.256": "Medium", "tr.384": "High", "tr.512": "Highest",
+    "settings.terrainRes": "Terrain detail", "ski.brakeBtn": "Brake", "tr.128": "Low", "tr.256": "Medium", "tr.384": "High", "tr.512": "Highest",
     "settings.shadows": "Realistic shadows",
     "settings.bloom": "Snow glare",
     "settings.ssao": "Soft shadows in corners",
@@ -2868,7 +2868,7 @@ const I18N = {
 
     "settings.title": "Einstellungen",
     "settings.quality": "Grafikqualität",
-    "settings.terrainRes": "Geländeauflösung", "tr.128": "Niedrig", "tr.256": "Mittel", "tr.384": "Hoch", "tr.512": "Höchste",
+    "settings.terrainRes": "Geländeauflösung", "ski.brakeBtn": "Bremse", "tr.128": "Niedrig", "tr.256": "Mittel", "tr.384": "Hoch", "tr.512": "Höchste",
     "settings.shadows": "Realistische Schatten",
     "settings.bloom": "Bloom (Schneeglanz)",
     "settings.ssao": "Umgebungsverdeckung",

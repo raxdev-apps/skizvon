@@ -41,7 +41,7 @@ class ContactPass {
 }
 /** Ostrenje pred preslikavo tonov, po njej rahel kontrast, hladne sence, topla svetloba, vinjeta in zrno proti pasovom */
 function filmic(out, aa) {
-  const m = out.material; const px = { value: new THREE.Vector2(0.001, 0.001) }; m.uniforms.uPx = px; m.uniforms.uAA = { value: aa ? 1 : 0 }; out.setSize = (w, h) => px.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); m.fragmentShader = m.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uAA;").replace("gl_FragColor = texture2D( tDiffuse, vUv );", `gl_FragColor = texture2D( tDiffuse, vUv );
+  const m = out.material; const px = { value: new THREE.Vector2(0.001, 0.001) }; m.uniforms.uPx = px; m.uniforms.uRush = out.rush = { value: 0 }; m.uniforms.uAsp = out.asp = { value: 1 }; m.uniforms.uAA = { value: aa ? 1 : 0 }; out.setSize = (w, h) => px.value.set(1 / Math.max(1, w), 1 / Math.max(1, h)); m.fragmentShader = m.fragmentShader.replace("uniform sampler2D tDiffuse;", "uniform sampler2D tDiffuse; uniform float uRush, uAsp; uniform vec2 uPx; uniform float uAA;").replace("gl_FragColor = texture2D( tDiffuse, vUv );", `gl_FragColor = texture2D( tDiffuse, vUv );
       if (uAA > 0.5) {      // glajenje robov brez večkratnega vzorčenja (po zamisli FXAA)
         vec2 e = uPx; vec3 c = gl_FragColor.rgb, n0 = texture2D(tDiffuse, vUv + vec2(-0.5, -0.5) * e).rgb, n1 = texture2D(tDiffuse, vUv + vec2(0.5, -0.5) * e).rgb, n2 = texture2D(tDiffuse, vUv + vec2(-0.5, 0.5) * e).rgb, n3 = texture2D(tDiffuse, vUv + vec2(0.5, 0.5) * e).rgb;
         #define LM(q) (dot(q, vec3(0.299, 0.587, 0.114)) / (0.35 + dot(q, vec3(0.299, 0.587, 0.114))))
@@ -49,7 +49,10 @@ function filmic(out, aa) {
         if (hi - lo > max(0.02, hi * 0.07)) { vec2 g = vec2(-((a + b) - (d + f)), (a + d) - (b + f)); float k = 1.0 / (min(abs(g.x), abs(g.y)) + max((a + b + d + f) * 0.03, 0.008)); g = clamp(g * k, -6.0, 6.0) * e;
           vec3 A = 0.5 * (texture2D(tDiffuse, vUv - g / 6.0).rgb + texture2D(tDiffuse, vUv + g / 6.0).rgb), B = A * 0.5 + 0.25 * (texture2D(tDiffuse, vUv - g * 0.5).rgb + texture2D(tDiffuse, vUv + g * 0.5).rgb); float l = LM(B); gl_FragColor.rgb = l < lo || l > hi ? A : B; } }
       else { vec2 e = uPx; vec3 c = gl_FragColor.rgb, a = texture2D(tDiffuse, vUv + vec2(e.x, 0.0)).rgb, b = texture2D(tDiffuse, vUv - vec2(e.x, 0.0)).rgb, d = texture2D(tDiffuse, vUv + vec2(0.0, e.y)).rgb, f = texture2D(tDiffuse, vUv - vec2(0.0, e.y)).rgb;
-        gl_FragColor.rgb = clamp(c + (c - (a + b + d + f) * 0.25) * 0.55, min(c, min(min(a, b), min(d, f))), max(c, max(max(a, b), max(d, f)))); }`);
+        if (uRush < 0.01 || length((vUv - vec2(0.5, 0.52)) * vec2(min(uAsp, 1.3), 1.0)) < 0.2) gl_FragColor.rgb = clamp(c + (c - (a + b + d + f) * 0.25) * 0.55, min(c, min(min(a, b), min(d, f))), max(c, max(max(a, b), max(d, f)))); }
+      if (uRush > 0.01) {      // hitrost: robovi slike stečejo stran od točke, kamor pelješ; smučar in vrata ostanejo ostri
+        vec2 o = vUv - vec2(0.5, 0.52); float r = length(o * vec2(min(uAsp, 1.3), 1.0)), k = smoothstep(0.24, 0.72, r) * (1.0 - smoothstep(0.02, 0.16, 0.17 - abs(o.x)) * step(o.y, 0.05)) * uRush * 0.062;
+        if (k > 0.0008) { float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.14; vec3 s = gl_FragColor.rgb; for (int i = 1; i < 7; i++) s += texture2D(tDiffuse, vUv - o * k * (float(i) / 7.0 + j)).rgb; gl_FragColor.rgb = s / 7.0; } }`);
   const i = m.fragmentShader.lastIndexOf("}"); m.fragmentShader = m.fragmentShader.slice(0, i) + `
       { vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, 1.07); c = mix(c, c * c * (3.0 - 2.0 * c), 0.16); c += mix(vec3(-0.004, 0.002, 0.014), vec3(0.010, 0.003, -0.010), smoothstep(0.1, 0.9, l)) * (1.0 - abs(l - 0.5));
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.22; c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; gl_FragColor.rgb = c; }

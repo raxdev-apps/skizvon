@@ -884,9 +884,9 @@ class AlpineAudio {
     const wind = info.wind || 3;
     const gust = 0.75 + 0.25 * Math.sin(now * 0.7) + 0.15 * Math.sin(now * 2.3);
     const speed = ski ? info.skiSpeed || 0 : 0;
-    const windVol = clamp(0.015 + (wind / 25) * 0.16, 0, 0.25) * gust + (ski ? clamp(speed / 30, 0, 1) * 0.12 : 0);
+    const windVol = clamp(0.015 + (wind / 25) * 0.16, 0, 0.25) * gust + (ski ? Math.pow(clamp(speed / 31, 0, 1.15), 1.6) * 0.3 : 0);
     this.windGain.gain.setTargetAtTime(windVol, now, 0.4);
-    this.windFilter.frequency.setTargetAtTime(320 + wind * 18 + speed * 14, now, 0.5);
+    this.windFilter.frequency.setTargetAtTime(320 + wind * 18 + speed * (ski ? 26 : 14), now, 0.25);
     this.whistleGain.gain.setTargetAtTime(wind > 12 ? (wind - 12) / 40 * gust : 0, now, 0.6);
     // smuči
     if (ski && info.onGround) {
@@ -2869,7 +2869,7 @@ async function boot() {
   S.offline = sim.hasSave() ? sim.load() : null;
   if (!sim.state) sim.newGame();
 
-  SkiMode.assist = S.settings.assist !== false;
+  SkiMode.assist = S.settings.assist !== false; SkiMode.ctl = ["one", "two", "btn"].includes(S.settings.ctl) ? S.settings.ctl : "one";
   world = new World3D($("scene-root"), {
     quality: S.settings.quality,
     shadows: S.settings.shadows,

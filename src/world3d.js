@@ -1097,7 +1097,7 @@ class World3D {
       this.aoPass = new ContactPass(this.camera); this.aoPass.ao = !!this.q.ao && !this._noAO; composer.addPass(this.aoPass); this.taa = new TemporalPass(this.camera, this.aoPass); composer.addPass(this.taa);
       const bloom = new UnrealBloomPass(new THREE.Vector2(Math.max(1, size.x / 2), Math.max(1, size.y / 2)), 0.35, 0.55, 0.86);
       composer.addPass(bloom);
-      composer.addPass(filmic(new OutputPass(), false));
+      this.film = filmic(new OutputPass(), false); composer.addPass(this.film);
       this.composer = composer;
       this.bloomPass = bloom;
     } catch (e) {
@@ -4284,7 +4284,7 @@ class World3D {
     if (!this.renderer) return;
     if (this.composer) {
       try {
-        if (this.taa) this.taa.begin(SKI_FX.on.value > 0.5 ? SKI_FX.ski.value : null); this.composer.render(); if (this.taa) this.taa.end();
+        if (this.film) { this.film.rush.value = SKI_FX.on.value > 0.5 ? this.rush || 0 : 0; this.film.asp.value = this.camera.aspect; } if (this.taa) this.taa.begin(SKI_FX.on.value > 0.5 ? SKI_FX.ski.value : null); this.composer.render(); if (this.taa) this.taa.end();
         return;
       } catch (e) {
         console.warn("[world3d] Composer napaka – preklapljam na navaden renderer.", e);

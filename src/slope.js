@@ -26,6 +26,7 @@ function netTex() {
 }
 
 Object.assign(World3D.prototype, {
+  netTex() { return netTex(); },
   /** Tabla na začetku proge in mreže, kjer se rob prelomi v strmino */
   _pisteGear(piste, pts, cum, W) {
     const d = this.d, gy = this.gy, n = pts.length, G = new THREE.Group(), src = (d.pistes || []).find((p) => p.name === piste.name), diff = piste.diff, obs = [];

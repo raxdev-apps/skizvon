@@ -10,8 +10,8 @@ const lv = (k, v) => { let s = (LVT[getLanguage()] || LVT.en)[k]; if (v) for (co
 const LIVE_KEY = "skiresort1.live", LC = SkiMode.LIVE, LSETS = ["sun", "fresh", "ice", "spring", "fog", "storm"], FIS = [100, 80, 60, 50, 45, 40, 36, 32, 29, 26];
 /** Računalniški tekmovalci (izmišljeni); k = razdalja od zlatega časa */
 const CPU = [["Tone Klin", 0], ["Miha Vijuga", 0.02], ["Luka Smuček", 0.035], ["Anže Ledenko", 0.05], ["Jaka Robnik", 0.07], ["Matic Grbina", 0.09], ["Nejc Pršič", 0.12], ["Rok Strmec", 0.15], ["Žan Vosek", 0.19]];
-const liveData = () => { let d; try { d = JSON.parse(localStorage.getItem(LIVE_KEY)); } catch (e) { /* */ } if (d && d.v === 1 && d.cv !== 3) { if (d.cv === 2) delete d.best.smuk; else d.best = {}; d.cv = 3; d.cup = null; try { localStorage.setItem(LIVE_KEY, JSON.stringify(d)); } catch (e) { /* */ } }      // nova postavitev vratc: stari časi niso primerljivi
-  return d && d.v === 1 ? d : { v: 1, cv: 3, best: {}, won: 0, cup: null, week: null }; };
+const liveData = () => { let d; try { d = JSON.parse(localStorage.getItem(LIVE_KEY)); } catch (e) { /* */ } if (d && d.v === 1 && d.cv !== 4) { d.best = {}; d.cv = 4; d.cup = null; try { localStorage.setItem(LIVE_KEY, JSON.stringify(d)); } catch (e) { /* */ } }      // nov tekmovalni motor: stari časi niso primerljivi
+  return d && d.v === 1 ? d : { v: 1, cv: 4, best: {}, won: 0, cup: null, week: null }; };
 const liveSave = (d) => { try { localStorage.setItem(LIVE_KEY, JSON.stringify(d)); } catch (e) { /* kvota */ } };
 const liveTrace = (id) => { try { const t = JSON.parse(localStorage.getItem(`skiresort1.trace.${id}`)); return Array.isArray(t) && t.length > 8 ? t : null; } catch (e) { return null; } };
 const liveT = (s) => { const m = Math.floor(s / 60), r = (s - m * 60).toFixed(2).padStart(m ? 5 : 1, "0").replace(".", ","); return m ? `${m}:${r}` : r; };
@@ -90,7 +90,7 @@ function cupTable(K) { if (!K) return []; return [...CPU.map(([n]) => ({ n, p: K
 /* ---------- vožnja ---------- */
 function liveStart(o) {
   const C = o.C, k = liveK(C, o.set), M = SkiMode.LIVE_MED; let R = []; if (o.code) R = [{ name: lv("friend"), time: o.code.time, trace: o.code.trace }]; else if (o.mode === "cup") { const F = cupField(liveData().cup, liveData().cup.i).filter((x) => x.t).sort((a, b) => a.t - b.t); R = [F[0], F[2], F[5]].map((x) => ({ name: x.n, time: x.t })); } else if (o.vs === "me") R = [{ name: lv("me"), time: liveData().best[C.id].t, trace: liveTrace(C.id) }]; else if (o.vs && o.vs !== "no") R = [{ name: lv(o.vs), time: C.gold * k * M[o.vs] }];
-  liveRun = o; S.snowSet = o.set; S.liveH = C.hour; closeLive(); document.querySelector(".live-res")?.remove(); const r = ski.startLive(C, R, { quick: o.quick || o.mode === "cup" }); o.quick = true; if (!r.ok) { toast(reasonText(r), "error"); liveHub(); return; } S.mode = "ski"; world.setTime(S.liveH); audio.init(); if (ski.live) { ski.live.rivals0 = R; if (ski.race) ski.race.ref = C.gold * k; const n = liveData().runs || 0; if (n < 3) { if (ski.live.show) ski.live.hint = pu("hint"); else ski._banner(pu("hint"), "", "", 5); } }
+  liveRun = o; S.snowSet = o.set; S.liveH = C.hour; closeLive(); document.querySelector(".live-res")?.remove(); const r = ski.startLive(C, R, { quick: o.quick || o.mode === "cup" }); o.quick = true; if (!r.ok) { toast(reasonText(r), "error"); liveHub(); return; } S.mode = "ski"; world.setTime(S.liveH); audio.init(); if (ski.live) { ski.live.rivals0 = R; if (ski.race) ski.race.ref = C.gold * k; const n = liveData().runs || 0; if (n < 3) { if (ski.live.show) ski.live.hint = ctlHint(); else ski._banner(ctlHint(), "", "", 5); } }
 }
 function onLive(r) {
   const o = liveRun, C = r.C, d = liveData(), k = liveK(C, o.set), m = r.ok ? liveMedal(C, r.time, k) : null, lead = ski.live && [...ski.live.rv].sort((a, b) => a.time - b.time)[0]; let rec = false, money = 0, extra = "", cupEnd = null;
