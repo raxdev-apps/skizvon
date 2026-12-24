@@ -138,7 +138,7 @@ Object.assign(World3D.prototype, {
       this.houseObs.push({ x: X, z: Z, r: 1.6 });
     }
     const geo = (P0, N0, C0) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N0, 3)); if (C0) g.setAttribute("color", new THREE.Float32BufferAttribute(C0, 3)); g.computeBoundingSphere(); return g; };
-    const bg = geo(pos, nor, col); bg.setAttribute("aM", new THREE.Float32BufferAttribute(tag, 2)); const body = new THREE.Mesh(bg, this.mats.house); body.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled); body.receiveShadow = true; G.add(...cullSplit(body, 60));
+    const bg = geo(pos, nor, col); bg.setAttribute("aM", new THREE.Float32BufferAttribute(tag, 2)); const body = new THREE.Mesh(bg, this.mats.house); body.castShadow = !!(this.renderer && this.renderer.shadowMap.enabled); body.receiveShadow = true; G.add(...cullSplit(body, 320));
     { const P0 = [], N0 = [], W0 = [], rw = mulberry32(77); for (let i = 0; i < win.length; i += 4) { const sd = rw(); W0.push(0, 0, sd, 1, 0, sd, 1, 1, sd, 0, 0, sd, 1, 1, sd, 0, 1, sd); const [A, B, C, D] = win.slice(i, i + 4), ux = B[0] - A[0], uz = B[2] - A[2], l = Math.hypot(ux, uz) || 1; for (const p of [A, B, C, A, C, D]) { P0.push(...p); N0.push(-uz / l, 0, ux / l); } } const pg = geo(P0, N0); pg.setAttribute("aW", new THREE.Float32BufferAttribute(W0, 3)); G.add(new THREE.Mesh(pg, this.mats.pane)); }
     G.name = "houses"; this.root.add(G); void d;
     return spots;

@@ -2381,7 +2381,7 @@ class SkiMode {
       cam.position.x += Math.sin(q * 1.13) * s; cam.position.y += Math.sin(q * 1.71 + 1) * s;
     }
     // pogled dvignjen toliko, da je smučar vedno v spodnji tretjini slike
-    const down = Math.atan2(cam.position.y - C.y, Math.hypot(cam.position.x - C.x, cam.position.z - C.z)) - Math.atan(lerp(0.4, 0.25, port) * Math.tan(cam.fov * Math.PI / 360));
+    const down = Math.atan2(cam.position.y - C.y, Math.hypot(cam.position.x - C.x, cam.position.z - C.z)) - Math.atan(lerp(0.27, 0.25, port) * Math.tan(cam.fov * Math.PI / 360));
     cam.lookAt(cam.position.x + ax * 20 * Math.cos(down), cam.position.y - 20 * Math.sin(down), cam.position.z + az * 20 * Math.cos(down));
     this.camRoll = lerp(this.camRoll || 0, this.onGround && this.state === "run" ? clamp(-this.latAcc * 0.0065, -0.075, 0.075) : 0, ease(3.2)); cam.rotateZ(this.camRoll);
     if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);

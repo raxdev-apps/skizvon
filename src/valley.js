@@ -21,7 +21,13 @@ function roadMaterial() {
 Object.assign(World3D.prototype, {
   /** Med smučanjem skrij podrobnosti, ki so od tu manjše od pike */
   _farHide(m, lim) { const b = m.boundingSphere || (m.geometry.boundingSphere || (m.geometry.computeBoundingSphere(), m.geometry.boundingSphere)); (this._hideL || (this._hideL = [])).push({ m, x: b.center.x, z: b.center.z, r: b.radius, lim }); },
-  _hideTick(on, c) { const L = this._hideL; if (L) for (const q of L) q.m.visible = !on || Math.hypot(q.x - c.x, q.z - c.z) - q.r < q.lim * (this._lite ? 0.6 : 1); },
+  /** Med vožnjo se predmeti, manjši od nekaj pik, ne rišejo: vsak je svoj ukaz grafični kartici */
+  _tinyTick(on, c) {
+    if (!on) { if (this._tiny) { for (const m of this._tiny) m.layers.mask = 1; this._tiny = null; } return; }
+    if (!this._tiny || (this._tinyN = (this._tinyN || 0) + 1) > 40) { const old = this._tiny; this._tinyN = 0; const L = []; const go = (o) => { if (o.name === "ski3d" || o.name === "panorama" || o.name === "terrain-tile") return; if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && (o.layers.mask === 1 || (old && old.has(o)))) L.push(o); for (const q of o.children) go(q); }; go(this.root); this._tiny = new Set(L); if (old) for (const m of old) if (!this._tiny.has(m)) m.layers.mask = 1; }
+    const k = this.q.trees > 7000 && !this._lite ? 0.003 : 0.0058; for (const m of this._tiny) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const s = g.boundingSphere, r = s.radius * m.matrixWorld.getMaxScaleOnAxis(), d = _v3.copy(s.center).applyMatrix4(m.matrixWorld).distanceTo(c); m.layers.mask = r < d * (m.layers.mask ? k : k * 1.15) ? 0 : 1; }
+  },
+  _hideTick(on, c) { this._tinyTick(on, c); const L = this._hideL; if (L) for (const q of L) q.m.visible = !on || Math.hypot(q.x - c.x, q.z - c.z) - q.r < q.lim * (this._lite ? 0.6 : 1); },
   /** Trakovi cest z nasipi; kjer prečkajo urejeno progo, jih prekrije sneg */
   _winterRoads(list) {
     const d = this.d, gy = this.gy, M = d.masks, pos = [], at = [], ix = [], stakes = [], at8 = (m, x, z) => m[clamp(Math.round((z + d.half) / d.cell), 0, d.N - 1) * d.N + clamp(Math.round((x + d.half) / d.cell), 0, d.N - 1)];
