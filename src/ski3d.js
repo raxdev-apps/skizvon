@@ -1082,6 +1082,7 @@ class SkiMode {
     // gladka snežna površina nadomesti trikotniški teren za fiziko in postavitev
     const have = new Set([...w.pistes.values()].map((p) => p.data.name)), all = new Map(w.pistes);
     for (const p of w.d.pistes || []) if (!have.has(p.name) && p.diff !== "freeride") all.set(p.id, this._runRec(p.id));
+    if (w.d.raceLine) { const P = [], c = [0]; for (const q of w.d.raceLine) { if (P.length) c.push(c[c.length - 1] + Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z)); P.push(q); if (c[c.length - 1] > w.d.raceTop) break; } all.set("summit-road", { id: "summit-road", data: { name: "Zvoh" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 18, quality: 1 }); }
     this.surface = new SkiSurface(w.d, all);
     this._coarseGy = w.gy;
     this.gy = w.gy = (x, z) => this.surface.height(x, z);
@@ -1721,9 +1722,9 @@ class SkiMode {
       mk = Math.max(0.014, mk + (onRun ? C.fr : C.fr * 0.6) - this.icy * 0.014);
       const rock = onRun ? 0 : rockiness(d, pos.x, pos.z);
       if (rock > 0.6) mk += rock * 0.25;
-      mk += Math.abs(this.lean) * 0.022;
+      mk += Math.abs(this.lean) * (this.live && this.live.C.dr ? 0.05 : 0.022);
       if (this.tired > 0.66) mk += 0.34 * (this.tired - 0.66) * 3 * sstep(7, 13, speed);   // prazen smučar pelje počasi
-      const drag = SKI.airDrag * (inp.tuck ? lerp(SKI.tuckDragMult, 1, 0.45 * Math.abs(st)) : 1) * speed * speed / SKI.mass;
+      const drag = (this.live && this.live.C.dr ? lerp(1, this.live.C.dr, sstep(13, 21, speed)) : 1) * SKI.airDrag * (inp.tuck ? lerp(SKI.tuckDragMult, 1, 0.45 * Math.abs(st)) : 1) * speed * speed / SKI.mass;
       const ns = Math.max(0, speed - (mk * N + drag) * dt);
       if (speed > 0) vel.multiplyScalar(Math.min(ns, SKI.maxSpeedKmh / 3.6) / speed);
       speed = ns;
@@ -2332,6 +2333,7 @@ class SkiMode {
   }
 
   _updateCamera(dt) {
+    if (this.live && this.live.show && this.live.cd > 3.4) { this._introCam(); this.camPos = this.camLook = this.camAng = this.camPitch = null; const c = this.world.camera; if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(this.pos); SKI_FX.on.value = 1; c.updateMatrixWorld(); if (this.patch && this.patch.cull) this.patch.cull(c); SKI_FX.cam.value.copy(c.position); SKI_FX.ski.value.set(this.pos.x, this.pos.y + 0.9, this.pos.z); return; }
     const cam = this.world.camera, speed = this.vel.length(), vh = Math.hypot(this.vel.x, this.vel.z), P = this.pos;
     const ease = (r) => 1 - Math.exp(-dt * r);
     const S = (x, z) => this.surface.smooth(x, z);

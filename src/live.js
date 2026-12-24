@@ -3,7 +3,7 @@
    nasprotniki (pravi posnetki voženj ali računalniški tempo).
    ===================================================================== */
 const LIVE = [
-  { id: "smuk", no: 1, pf: [69,115,156,193,229,260,300,366,431,484,523,575,620,658,695,733,775,826,929], kind: "downhill", from: "Zvoh", long: true, cut: 1585, set: "sun", hour: 11, step: 84, half: 5.6, amp: 10, w: 34, gold: 80, col: "#d3222e" },
+  { id: "smuk", no: 1, pf: [68,134,176,221,267,307,352,392,435,483,528,579,631,671,717,766,816,875,946], kind: "downhill", from: "Zvoh", long: true, top: true, dr: 3.2, cut: 1585, set: "sun", hour: 11, step: 70, half: 5.5, amp: 11, w: 34, gold: 110, col: "#d3222e" },
   { id: "svsl", no: 2, pf: [76,149,203,281,342,416,479,527,589,635,683,714,756,796,826,864,892,931,971], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
   { id: "vsl", no: 3, pf: [88,141,200,240,293,335,388,432,489,529,582,622,678,718,774,816,871,915,968], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 35, col: "#1f62e0" },
   { id: "sl", no: 4, pf: [70,116,159,199,237,271,313,341,381,421,459,492,523,568,601,634,667,699,744], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 34, col: "#1f9d57" },
@@ -15,18 +15,18 @@ const SkiLive = {
   /** Trasa kot samostojna proga (točke v pravih koordinatah gore) */
   liveRec(C) {
     const w = this.world, d = w.d; C._d === d || (C.rec = null); if (C.rec) return C.rec; C._d = d;
-    const src = d.pistes.find((p) => p.name === C.from) || d.pistes[0], raw = C.long ? SkiMode.longest(d, new Set([src.id])).pts : src.points, g = this._coarseGy || w.gy, P = raw.map((q) => ({ x: q.x, z: q.z, y: g(q.x, q.z) }));
-    if (C.long) for (let n = 0; n < 3; n++) for (let i = 1; i < P.length - 1; i++) { P[i].x = (P[i - 1].x + P[i].x * 2 + P[i + 1].x) / 4; P[i].z = (P[i - 1].z + P[i].z * 2 + P[i + 1].z) / 4; P[i].y = g(P[i].x, P[i].z); }
-    const cum = [0]; if (C.cut) { let l = 0, i = 1; for (; i < P.length && l < C.cut; i++) l += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z); P.length = i; } for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
+    const src = d.pistes.find((p) => p.name === C.from) || d.pistes[0], raw = C.top && d.raceLine ? d.raceLine : C.long ? SkiMode.longest(d, new Set([src.id])).pts : src.points, g = this._coarseGy || w.gy, P = raw.map((q) => ({ x: q.x, z: q.z, y: g(q.x, q.z) }));
+    if (C.long && !(C.top && d.raceLine)) for (let n = 0; n < 3; n++) for (let i = 1; i < P.length - 1; i++) { P[i].x = (P[i - 1].x + P[i].x * 2 + P[i + 1].x) / 4; P[i].z = (P[i - 1].z + P[i].z * 2 + P[i + 1].z) / 4; P[i].y = g(P[i].x, P[i].z); }
+    const cum = [0]; if (C.cut && !(C.top && d.raceLine)) { let l = 0, i = 1; for (; i < P.length && l < C.cut; i++) l += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z); P.length = i; } for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
     return (C.rec = { id: `live-${C.id}`, data: { name: C.id, id: C.id }, diff: "red", points: P, cum, length: cum[cum.length - 1], width: C.w, quality: 1, plan: true, drop: P[0].y - P[P.length - 1].y });
   },
 
   /** rivals: [{ name, time, trace? }]; trace = [x, z, x, z …] v decimetrih, korak 0,5 s */
-  startLive(C, rivals = []) {
+  startLive(C, rivals = [], o0 = {}) {
     if (!this.active) { this.noPark = true; const r = this.start(); this.noPark = false; if (!r.ok) return r; }
     this._liveOff(); this._endRace(); this._hideResult(); this._sarEnd(); this.tour = null; this.at = null; this.coach = null; this._coachShow();
     const w = this.world, rec = this.liveRec(C); w.liveRace = true; w.liveClear = C.set === "sun" || C.set === "ice"; this.markers = []; this.piste = rec; this.free = false; this._conditions(true); this._resetRun(3); const q = this._pointAt(24); this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z); this.vel.set(0, 0, 0); this.progressIdx = 0; this.camAng = null;
-    this.live = { C, rec, cd: 3.6, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R;
+    this.live = { C, rec, cd: C.top && !o0.quick ? 11.4 : 3.6, show: C.top && !o0.quick, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R;
     const lead = [...R].sort((a, b) => a.time - b.time)[0]; this.race.best = lead ? gates.map((g) => this._rivalAt(lead, g.along)) : null; this._hud.hud.classList.add("lsk"); this._hud.title.classList.remove("on"); this._tt = 0; return { ok: true };
   },
 
@@ -34,7 +34,7 @@ const SkiLive = {
     const grp = new THREE.Group(), gates = [], L = rec.length; this._vcMat = this._vcMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
     let side = 1; const gl = [];
     for (let a = Math.max(34, C.step * 1.2); a < L - 38; a += C.step) {
-      const pt = this._pointAt(a), A = this._pointAt(Math.min(L, a + 20)), bend = Math.abs(Math.atan2(pt.tx * A.tz - pt.tz * A.tx, pt.tx * A.tx + pt.tz * A.tz)), amp = C.amp * (1 - clamp(bend * 1.4, 0, 0.75)) * sstep(20, 80, a);
+      const pt = this._pointAt(a), A = this._pointAt(Math.min(L, a + 20)), bend = Math.abs(Math.atan2(pt.tx * A.tz - pt.tz * A.tx, pt.tx * A.tx + pt.tz * A.tz)), amp = C.amp * (1 - clamp(bend * 1.4, 0, 0.75)) * (C.top ? sstep(165, 235, a) : sstep(20, 80, a));
       const bad = (o) => { const X = pt.x + pt.nx * o, Z = pt.z + pt.nz * o; return this._nearObstacle(X, Z, C.half + 2.2) || this._nearObstacle(X + pt.tx * 8, Z + pt.tz * 8, C.half); }, o = [1, 0.5, 0, -0.6, 1.8, -1.6, 2.6, -2.6].map((k) => side * amp * k).find((v) => !bad(v)); if (o === undefined) { side = -side; continue; }
       const x = pt.x + pt.nx * o, z = pt.z + pt.nz * o, col = side > 0 ? 0xe02440 : 0x1d5cff, ny = Math.atan2(pt.nx, pt.nz);
       for (const s of [-1, 1]) gl.push({ x: x + pt.nx * s * C.half, z: z + pt.nz * s * C.half, col, i: gates.length, kind: C.kind, yaw: s > 0 ? ny : ny + Math.PI });
@@ -64,15 +64,25 @@ const SkiLive = {
   /** Kdaj gre nasprotnik mimo razdalje s */
   _rivalAt(R, s) { const rec = this.live.rec; if (!R.al) { let k = 0; R.al = []; for (let i = 0; i < R.n; i++) { const x = R.P[i * 2] / 10, z = R.P[i * 2 + 1] / 10; let b = k, bd = 1e12; for (let j = k; j < Math.min(rec.points.length, k + 12); j++) { const d = (rec.points[j].x - x) ** 2 + (rec.points[j].z - z) ** 2; if (d < bd) { bd = d; b = j; } } k = b; const p = rec.points[b], q = rec.points[Math.min(rec.points.length - 1, b + 1)], l = Math.hypot(q.x - p.x, q.z - p.z) || 1; R.al.push(rec.cum[b] + ((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / l); } } for (let i = 1; i < R.n; i++) if (R.al[i] >= s) return (i - 1 + clamp((s - R.al[i - 1]) / (R.al[i] - R.al[i - 1] || 1), 0, 1)) * 0.5; return R.time; },
 
+  /** Uvod: jezero in zgornja postaja, nato smučar na startu, na koncu pogled čez njegova ramena */
+  _introCam() {
+    const V = this.live, cam = this.world.camera, u = clamp((11.4 - V.cd) / 8, 0, 1), P = V.hold, fx = Math.sin(V.yaw), fz = Math.cos(V.yaw), K = this.world.d.summitLake || { x: P.x, z: P.z, y: P.y }, S = this.world.d.lifts.reduce((a, l) => (l.top.y > a.top.y ? l : a)).top, port = clamp((1 - cam.aspect) * 1.6, 0, 1), g = (x, z, h) => Math.max(this.gy(x, z) + 1.2, h), mx = (K.x * 1.2 + S.x) / 2.2, mz = (K.z * 1.2 + S.z) / 2.2;
+    const A = [[K.x + 78, K.y + 34 + port * 12, K.z - 52 - port * 14], [mx, K.y + 1, mz], 50 + port * 14], B = [[K.x + 40, K.y + 19, K.z - 78], [lerp(mx, P.x, 0.45), K.y + 4, lerp(mz, P.z, 0.45)], 50 + port * 12], sx = P.x + fx * 4.6 + fz * 2.6, sz = P.z + fz * 4.6 - fx * 2.6, D = [[sx, g(sx, sz, P.y + 1.15), sz], [P.x, P.y + 0.95, P.z], 40 + port * 12], ex = P.x - fx * 6, ez = P.z - fz * 6, E = [[ex, g(ex, ez, P.y + 2.7), ez], [P.x + fx * 14, P.y - 0.6, P.z + fz * 14], 58 + port * 8];
+    const mix = (a, b, k) => { k = k * k * (3 - 2 * k); return [0, 1].map((i) => a[i].map((v, j) => lerp(v, b[i][j], k))).concat(lerp(a[2], b[2], k)); }; let q; if (u < 0.52) q = mix(A, B, u / 0.52); else if (u < 0.8) { const k = (u - 0.52) / 0.28; q = mix(D, [[D[0][0] + fz * 1.1, D[0][1] + 0.25, D[0][2] - fx * 1.1], D[1], D[2]], k); } else q = mix(D, E, (u - 0.8) / 0.2);
+    if (u >= 0.8) { const k = (u - 0.8) / 0.2, e = k * k * (3 - 2 * k), a = Math.PI * e, R = 5.4, a0 = Math.atan2(sx - P.x, sz - P.z), a1 = V.yaw + Math.PI, da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)), an = a0 + da * e; void a; const x = P.x + Math.sin(an) * R, z = P.z + Math.cos(an) * R; q[0] = [x, g(x, z, lerp(D[0][1], E[0][1], e)), z]; }
+    cam.position.set(...q[0]); cam.fov = q[2]; cam.updateProjectionMatrix(); cam.lookAt(...q[1]);
+  },
   _liveInput(inp) { const V = this.live; if (V.cd > 0 || !this.race) { inp.steer = 0; inp.brake = true; inp.tuck = inp.jump = inp.jumpPressed = false; inp.pop = 0; this.tuckOn = false; } },
   _liveTick(dt) {
     const V = this.live, I = this.input, k = this._skier(); I.rewindPressed = I.liftPressed = I.snackPressed = I.mapPressed = I.backPressed = false; k.e = 100; k.hp = 100; this._eStage = 0;
+    { const on = !!(V.show && V.cd > 3.45); if (on !== !!V.shown) { V.shown = on; this._hud.hud.classList.toggle("intro", on); const el = document.getElementById("liveIn") || this._hud.hud.parentNode.appendChild(Object.assign(document.createElement("div"), { id: "liveIn" })); el.className = on ? "on" : ""; if (on) { const p = V.rec.points[0]; el.innerHTML = "<b></b><span></span>"; el.children[0].textContent = "Zvoh, " + Math.round(p.y) + " m"; el.children[1].textContent = Math.round(V.rec.length / 10) * 10 + " m, ↓ " + Math.round(V.rec.drop) + " m"; } else if (V.hint) { this._banner(V.hint, "", "", 4); V.hint = null; } } }
+    if (V.show && V.cd > 3.6 && (I.keys.size || I.stick || V.skip)) V.cd = 3.5;
     if (V.cd > 0) { if (V.cd < 3.4 && !this.world._cal) this.world.calibrate(); V.cd -= dt; const n = Math.ceil(V.cd - 0.6), el = document.getElementById("liveCd"); this.pos.copy(V.hold); this.vel.set(0, 0, 0); this.yaw = V.yaw; if (n !== V.n && n <= 3) { V.n = n; el.textContent = n > 0 ? String(n) : this.opts.liveGo ? this.opts.liveGo() : "GO"; el.className = "live-cd"; void el.offsetWidth; el.className = "live-cd on"; if (this.opts.onCue) this.opts.onCue(n > 0 ? "tap" : "start"); } if (V.cd <= 0.6) { V.cd = 0; this.vel.set(Math.sin(this.yaw) * 5, 0, Math.cos(this.yaw) * 5); } }
     else if (this.race) { V.t = this.race.t; while (V.tr.length / 2 <= V.t * 2) V.tr.push(Math.round(this.pos.x * 10), Math.round(this.pos.z * 10)); }
     // nasprotniki
     const t0 = V.cd > 0 ? 0 : this.race ? this.race.t : V.t += dt, W = this._W || 390, Hh = this._H || 700;
     V.rv.forEach((R) => { const f = Math.min(R.n - 1.001, t0 * 2), i = Math.floor(f), u = f - i, P = (j, c) => R.P[clamp(j, 0, R.n - 1) * 2 + c] / 10, cr = (c) => { const a = P(i - 1, c), b = P(i, c), e = P(i + 1, c), g = P(i + 2, c); return 0.5 * (2 * b + (e - a) * u + (2 * a - 5 * b + 4 * e - g) * u * u + (3 * b - a - 3 * e + g) * u * u * u); }, sh = (1 - sstep(1.5, 9, t0)) * [2.6, -2.6, 5][V.rv.indexOf(R)], x = cr(0) + Math.cos(V.yaw) * sh, z = cr(1) - Math.sin(V.yaw) * sh, dx = x - (R.x === undefined ? x : R.x), dz = z - (R.z === undefined ? z : R.z);
-      if (Math.hypot(dx, dz) > 0.02) { const a = Math.atan2(dx, dz), da = Math.atan2(Math.sin(a - (R.a || a)), Math.cos(a - (R.a || a))); R.a = (R.a === undefined ? a : R.a) + da * Math.min(1, dt * 9); R.l = lerp(R.l || 0, clamp(-da * 2.4, -0.7, 0.7), Math.min(1, dt * 5)); } else if (R.a === undefined) R.a = V.yaw; R.x = x; R.z = z; const y = this.gy(x, z); R.m.position.set(x, y + 0.04, z); R.m.rotation.set(0.12, R.a, R.l || 0, "YXZ"); const D = Math.hypot(x - this.pos.x, z - this.pos.z); R.m.material.opacity = clamp((D - 1.2) / 4, 0.12, 0.55);
+      if (Math.hypot(dx, dz) > 0.02) { const a = Math.atan2(dx, dz), da = Math.atan2(Math.sin(a - (R.a || a)), Math.cos(a - (R.a || a))); R.a = (R.a === undefined ? a : R.a) + da * Math.min(1, dt * 9); R.l = lerp(R.l || 0, clamp(-da * 2.4, -0.7, 0.7), Math.min(1, dt * 5)); } else if (R.a === undefined) R.a = V.yaw; R.x = x; R.z = z; const y = this.gy(x, z); R.m.visible = !(V.show && V.cd > 3.4); R.m.position.set(x, y + 0.04, z); R.m.rotation.set(0.12, R.a, R.l || 0, "YXZ"); const D = Math.hypot(x - this.pos.x, z - this.pos.z); R.m.material.opacity = clamp((D - 1.2) / 4, 0.12, 0.55);
       if (R.lab) { _v3.set(x, y + 2.35, z).project(this.world.camera); const on = _v3.z < 1 && Math.abs(_v3.x) < 1 && D > 5 && D < 260; R.lab.classList.toggle("on", on); if (on) R.lab.style.transform = `translate(${Math.round((_v3.x * 0.5 + 0.5) * W)}px,${Math.round((0.5 - _v3.y * 0.5) * Hh)}px) translate(-50%,-100%)`; } });
   },
 
@@ -100,7 +110,7 @@ const SkiLive = {
     this.camLook = null; this.camAng = null; if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
   },
 
-  _liveOff() { const V = this.live; this.world.liveRace = this.world.liveClear = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); }
+  _liveOff() { const V = this.live, LI = document.getElementById("liveIn"); if (LI) LI.className = ""; if (this._hud.hud) this._hud.hud.classList.remove("intro"); this.world.liveRace = this.world.liveClear = false; this.fin = null; if (V && V.old) { this._dropGates(V.old); V.old = null; } if (!V) return; for (const R of V.rv) { if (R.m.parent) R.m.parent.remove(R.m); R.m.material.dispose(); if (R.lab) R.lab.classList.remove("on"); } this.live = null; this.world.skiRacing = false; if (this._hud.hud) this._hud.hud.classList.remove("lsk"); }
 };
 Object.defineProperties(SkiMode.prototype, Object.getOwnPropertyDescriptors(SkiLive));
 SkiMode.LIVE = LIVE; SkiMode.LIVE_MED = LIVE_MED;

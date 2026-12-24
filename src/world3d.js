@@ -1212,7 +1212,7 @@ class World3D {
     await this._buildTrees();
     report(0.75, "loader.world");
     this._buildVillage();
-    this._buildPanorama(); this._rockSpots(); this._rockM = null; if (PROPS.geo) this._propsReady();
+    this._buildPanorama(); this._summitLake(); this._rockSpots(); this._rockM = null; if (PROPS.geo) this._propsReady();
     this._buildRoad();
     this._buildLake();
     this._buildNightMap(); this._buildGlow();

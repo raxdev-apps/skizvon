@@ -884,7 +884,7 @@ function loadEmbedded(d, map) {
   let trees = null, areaAt = null;
   if (map.core) {
     const c = map.core;
-    d.core = { x0: c.x, z0: c.z, s: c.s, nx: c.nx, nz: c.nz, x1: c.x + (c.nx - 1) * c.s, z1: c.z + (c.nz - 1) * c.s, H: decodeGrid(c.h, c.nx, c.q, c.nz) };
+    d.core = { x0: c.x, z0: c.z, s: c.s, nx: c.nx, nz: c.nz, x1: c.x + (c.nx - 1) * c.s, z1: c.z + (c.nz - 1) * c.s, H: decodeGrid(c.h, c.nx, c.q, c.nz) }; gradeRace(d);
     // vsako drevo (x, z, višina)
     const B = decodeBytes(map.trees.b), n3 = map.trees.n, W = map.trees.w;
     trees = new Float32Array(n3 * 3);
@@ -895,6 +895,7 @@ function loadEmbedded(d, map) {
       k += v;
       trees[i * 3] = c.x + (k % W); trees[i * 3 + 1] = c.z + ((k / W) | 0); trees[i * 3 + 2] = B[o++] / 4;
     }
+    if (d.raceLine) { const keep = []; for (let i = 0; i < n3; i++) { const x = trees[i * 3], z = trees[i * 3 + 1]; let ok = true; for (let q = 0; ok && q < d.raceLine.length; q++) if (Math.hypot(d.raceLine[q].x - x, d.raceLine[q].z - z) < 18) ok = false; if (ok) keep.push(x, z, trees[i * 3 + 2]); } trees = new Float32Array(keep); }
     const a = map.area, ab = decodeBytes(a.b);
     areaAt = (x, z) => { const i = Math.round((x - a.x) / a.s), j = Math.round((z - a.z) / a.s); if (i < 0 || j < 0 || i >= a.nx || j >= a.nz) return 0; const q = j * a.nx + i; return (ab[q >> 3] >> (7 - (q & 7))) & 1; };
   }
@@ -2024,6 +2025,20 @@ function allowedFor(zone, kind) {
 }
 
 /** Teren pod parkiriščem, cesto in vasjo se zravna, preden nastaneta relief in gozd */
+/* ---------- Smuk z vrha Zvoha: start ob jezeru, navožen sneg na grebenu in v ravnini nad Plažo ---------- */
+const RACE_LINE = [[648,-1872],[634,-1860],[622,-1846],[615,-1828],[613,-1808],[613,-1788],[614,-1768],[612,-1752],[604,-1736],[588,-1721],[565,-1702],[542,-1683],[520,-1663],[498,-1642],[478,-1620],[459,-1597],[441,-1573],[424,-1548],[408,-1522],[392,-1497],[376,-1472],[360,-1446],[343,-1422],[323,-1399],[298,-1384],[269,-1378],[240,-1382],[212,-1393],[188,-1405],[159,-1424],[135,-1441],[110,-1457],[85,-1473],[59,-1489],[32,-1501],[3,-1511],[-25,-1515],[-55,-1513],[-84,-1506],[-112,-1496],[-137,-1480],[-160,-1461],[-180,-1438],[-196,-1413],[-209,-1386],[-220,-1358],[-231,-1330],[-242,-1302],[-254,-1275],[-266,-1248],[-278,-1220],[-291,-1193],[-303,-1166],[-316,-1138],[-328,-1111],[-340,-1087],[-354,-1060],[-364,-1036],[-374,-1010],[-385,-984],[-398,-957],[-411,-930]];
+const SUMMIT_LAKE = { x: 648, z: -1796, rx: 35, rz: 37, y: 1956.7 };
+function gradeRace(d) {
+  const C = d.core; if (!C || !(700 < C.x1)) return; const path = resamplePath(chaikin(RACE_LINE.map(([x, z]) => ({ x, z })), 2), 8), n = path.length, h = path.map((p) => coreH(C, p.x, p.z)), cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z));
+  const T = h.slice(), L = cum[n - 1], fill = (s0, s1, G) => { let i1 = n - 1; while (i1 > 0 && cum[i1] > s1) i1--; for (let i = i1 - 1; i >= 0 && cum[i] >= s0; i--) T[i] = Math.max(T[i], T[i + 1] + G * (cum[i + 1] - cum[i])); };
+  fill(0, 172, 0.062); fill(L - 440, L - 112, 0.078); for (let k = 0; k < 6; k++) for (let i = 1; i < n - 1; i++) if (T[i] > h[i] + 0.05) T[i] = Math.max(h[i], (T[i - 1] + T[i] * 2 + T[i + 1]) / 4);
+  const W = new Float32Array(C.nx * C.nz), A = new Float32Array(C.nx * C.nz), ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  for (let i = 0; i < n; i++) { const top = cum[i] < 190, add = T[i] - h[i]; if (add < 0.06) continue; const r0 = top ? 7 : 15, r1 = r0 + (top ? 9 : 14) + add * 3; for (let b = Math.ceil((path[i].z - r1 - C.z0) / C.s); b <= (path[i].z + r1 - C.z0) / C.s; b++) for (let a = Math.ceil((path[i].x - r1 - C.x0) / C.s); a <= (path[i].x + r1 - C.x0) / C.s; a++) { if (a < 0 || b < 0 || a >= C.nx || b >= C.nz) continue; const D = Math.hypot(C.x0 + a * C.s - path[i].x, C.z0 + b * C.s - path[i].z), w = 1 - ss(r0, r1, D), k = b * C.nx + a, f = w * w + 1e-6; if (w > 0) { A[k] += T[i] * f * f; W[k] += f * f; if (w > (gradeRace.M[k] || 0)) gradeRace.M[k] = w; } } }
+  for (let k = 0; k < W.length; k++) if (W[k] > 0) { const m = gradeRace.M[k] || 0, t = A[k] / W[k]; if (t > C.H[k]) C.H[k] += (t - C.H[k]) * m; }
+  gradeRace.M = {}; d.raceLine = path; d.raceTop = 172; d.summitLake = SUMMIT_LAKE;
+}
+gradeRace.M = {};
+
 function gradeValley(d) {
   if (!d.map || !d.core) return; const L = d.lifts.find((l) => l.role === "access") || d.lifts[0], P0 = d.plots.filter((p) => p.kind === "parking"); if (!P0.length) return;
   const st = [...P0].sort((a, b) => Math.hypot(a.x - L.bottom.x, a.z - L.bottom.z) - Math.hypot(b.x - L.bottom.x, b.z - L.bottom.z))[0], rng = mulberry32(8123), pts = [], sstep = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
