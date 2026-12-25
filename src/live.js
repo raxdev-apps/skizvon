@@ -5,9 +5,10 @@
 const LIVE = [
   { id: "smuk", no: 1, pf: [83,133,176,218,265,304,353,430,478,530,579,623,678,722,770,815,858,903,953], kind: "downhill", from: "Zvoh", long: true, top: true, cut: 1585, set: "sun", hour: 11, step: 80, half: 5.8, amp: 10, w: 44, gold: 70, col: "#d3222e" },
   { id: "svsl", no: 2, pf: [77,150,201,275,335,408,468,519,583,628,676,706,746,788,818,856,883,924,968], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
-  { id: "vsl", no: 3, pf: [73,117,164,195,234,268,316,353,402,473,550,606,682,724,778,814,875,920,973], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 41, col: "#1f62e0" },
+  { id: "vsl", no: 3, pf: [73,117,164,195,234,268,316,353,402,473,550,606,682,724,778,814,875,920,973], kind: "gs", from: "Njivice 1", set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 43, col: "#1f62e0" },
   { id: "sl", no: 4, pf: [83,137,187,233,277,317,367,398,444,489,527,561,603,723,768,808,845,881,930], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 33, col: "#1f9d57" },
-  { id: "noc", no: 5, pf: [77,124,170,233,272,306,338,386,474,528,584,619,659,731,788,830,867,915,956], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 40, col: "#8b46d6" }
+  { id: "noc", no: 5, pf: [77,124,170,233,272,306,338,386,474,528,584,619,659,731,788,830,867,915,956], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 40, col: "#8b46d6" },
+  { id: "zvon", no: 6, lb: "★", pf: [69,114,156,195,235,300,349,399,446,490,532,575,620,675,739,808,858,902,955], kind: "downhill", from: "Zvoh", long: true, top: true, line: "zvonLine", set: "sun", hour: 11.5, step: 84, half: 5.8, amp: 10, w: 44, gold: 103, col: "#14283f" }
 ];
 const LIVE_MED = { gold: 1, silver: 1.06, bronze: 1.16 };
 
@@ -15,7 +16,7 @@ const SkiLive = {
   /** Trasa kot samostojna proga (točke v pravih koordinatah gore) */
   liveRec(C) {
     const w = this.world, d = w.d; C._d === d || (C.rec = null); if (C.rec) return C.rec; C._d = d;
-    const src = d.pistes.find((p) => p.name === C.from) || d.pistes[0], raw = C.top && d.raceLine ? d.raceLine : C.long ? SkiMode.longest(d, new Set([src.id])).pts : src.points, g = this._coarseGy || w.gy, P = raw.map((q) => ({ x: q.x, z: q.z, y: g(q.x, q.z) }));
+    const src = d.pistes.find((p) => p.name === C.from) || d.pistes[0], raw = C.top && d.raceLine ? d[C.line || "raceLine"] : C.long ? SkiMode.longest(d, new Set([src.id])).pts : src.points, g = this._coarseGy || w.gy, P = raw.map((q) => ({ x: q.x, z: q.z, y: g(q.x, q.z) }));
     if (C.long && !(C.top && d.raceLine)) for (let n = 0; n < 3; n++) for (let i = 1; i < P.length - 1; i++) { P[i].x = (P[i - 1].x + P[i].x * 2 + P[i + 1].x) / 4; P[i].z = (P[i - 1].z + P[i].z * 2 + P[i + 1].z) / 4; P[i].y = g(P[i].x, P[i].z); }
     const cum = [0]; if (C.cut && !(C.top && d.raceLine)) { let l = 0, i = 1; for (; i < P.length && l < C.cut; i++) l += Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z); P.length = i; } for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z));
     return (C.rec = { id: `live-${C.id}`, data: { name: C.id, id: C.id }, diff: "red", points: P, cum, length: cum[cum.length - 1], width: C.w, quality: 1, plan: true, drop: P[0].y - P[P.length - 1].y });
@@ -26,7 +27,7 @@ const SkiLive = {
     if (!this.active) { this.noPark = true; const r = this.start(); this.noPark = false; if (!r.ok) return r; }
     this._liveOff(); this._endRace(); this._hideResult(); this._sarEnd(); this.tour = null; this.at = null; this.coach = null; this._coachShow();
     const w = this.world, rec = this.liveRec(C); w.liveRace = true; w.liveClear = C.set === "sun" || C.set === "ice"; this.markers = []; this.piste = rec; this.free = false; this._conditions(true); this._resetRun(3); const q = this._pointAt(24); this.yaw = Math.atan2(q.x - this.pos.x, q.z - this.pos.z); this.vel.set(0, 0, 0); this.progressIdx = 0; this.camAng = null;
-    this.live = { C, rec, cd: C.top && !o0.quick ? 11.4 : 3.6, show: C.top && !o0.quick, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R; if (C.top && w.finishStage) { const n = rec.points.length, e = rec.points[n - 1], b = rec.points[n - 5], l = Math.hypot(e.x - b.x, e.z - b.z) || 1, dx = (e.x - b.x) / l, dz = (e.z - b.z) / l; w.finishStage({ x: e.x + dx * 37, z: e.z + dz * 37, yaw: Math.atan2(-dx, -dz), title: getLanguage() === "sl" ? "VELIKI SMUK" : getLanguage() === "de" ? "GROSSE ABFAHRT" : "THE BIG DOWNHILL" }); }
+    this.live = { C, rec, cd: C.top && !o0.quick ? 11.4 : 3.6, show: C.top && !o0.quick, n: 4, hold: this.pos.clone(), yaw: this.yaw, tr: [], tt: 0, rv: [], t: 0 }; const gates = this._liveGates(C, rec), R = rivals.slice(0, 3).map((r, i) => this._liveRival(r, i, gates)); this.live.rv = R; if (C.top && w.finishStage) { const n = rec.points.length, e = rec.points[n - 1], b = rec.points[n - 5], l = Math.hypot(e.x - b.x, e.z - b.z) || 1, dx = (e.x - b.x) / l, dz = (e.z - b.z) / l; w.finishStage({ x: e.x + dx * 37, z: e.z + dz * 37, yaw: Math.atan2(-dx, -dz), fans: C.line ? rec.points.filter((q, i) => q.x < -350 && q.x > -470 && i % 1 === 0) : null, sub: C.line ? "SkiZvon   2026   SkiZvon" : "", title: C.line ? "ZVON RACE" : getLanguage() === "sl" ? "VELIKI SMUK" : getLanguage() === "de" ? "GROSSE ABFAHRT" : "THE BIG DOWNHILL" }); }
     const lead = [...R].sort((a, b) => a.time - b.time)[0]; this.race.best = lead ? gates.map((g) => this._rivalAt(lead, g.along)) : null; this._hud.hud.classList.add("lsk"); this.setCtl(); this._hud.title.classList.remove("on"); this._tt = 0; return { ok: true };
   },
 

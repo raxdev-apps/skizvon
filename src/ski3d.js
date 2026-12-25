@@ -1091,6 +1091,7 @@ class SkiMode {
     const have = new Set([...w.pistes.values()].map((p) => p.data.name)), all = new Map(w.pistes);
     for (const p of w.d.pistes || []) if (!have.has(p.name) && p.diff !== "freeride") all.set(p.id, this._runRec(p.id));
     if (w.d.raceLine) { const P = [], c = [0]; for (const q of w.d.raceLine) { if (P.length) c.push(c[c.length - 1] + Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z)); P.push(q); } all.set("summit-road", { id: "summit-road", data: { name: "Zvoh" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
+    if (w.d.zvonTail) { const P = w.d.zvonTail, c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)); all.set("zvon-road", { id: "zvon-road", data: { name: "Zvon Race" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
     this.surface = new SkiSurface(w.d, all);
     this._coarseGy = w.gy;
     this.gy = w.gy = (x, z) => this.surface.height(x, z);

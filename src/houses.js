@@ -36,6 +36,7 @@ Object.assign(World3D.prototype, {
       if (b.k === "tower" || b.k === "mast") continue;                          // oddajnik je sestavljen posebej
       const hk = b.n === "Hotel Raj";                                         // Hotel Krvavec: krila, frčade in vhod po lidarju (0,5 m) in fotografijah
       if (hk) b = { ...b, p: [[-533.5, -973.4, 17, 36, -0.49, 1596.2, 1601.7, 7.6, 2], [-547.5, -978.2, 26.3, 14.5, -0.49, 1596.6, 1602.6, 6.7, 1], [-546, -961.7, 16.3, 10.3, -0.49, 1596, 1602.2, 0, 0], [-540.8, -954.6, 16, 8, -0.49, 1595.8, 1599.2, 0, 0]] };
+      if (d.gradeDy) { const dy = b.p.map((q) => d.gradeDy(q[0], q[1])).reduce((a, v) => a + v, 0) / b.p.length; if (Math.abs(dy) > 0.25) b = { ...b, p: b.p.map((q) => { const r = q.slice(); r[5] += dy; r[6] += dy; return r; }) }; }      // teren pod hišo je preoblikovan za tekmo: hiša gre z njim
       const near = Math.hypot(b.p[0][0] + 470, b.p[0][1] + 1010) < 95, big = b.k === "hotel", mast = b.k === "mast", chapel = b.k === "chapel", plaster = gs ? 0xe9e2cf : PL[Math.floor(rng() * 3)], wood = gs ? 0x2c78c0 : hk ? 0x54301f : near ? [0x9a6233, 0x8a5a34, 0xa86a35][Math.floor(rng() * 3)] : WD[Math.floor(rng() * 5)], shut = SH[Math.floor(rng() * 3)], trim = hk ? 0x6b2f22 : big ? 0xf7f5ef : 0xe9dfcc;
       // enotni zapis: x' vzdolž slemena, z' čez streho
       const parts = b.p.map(([x, z, w, l, th, g, e, s, ty]) => { const sw = ty === 2 || ty === 4, ph = -th + (sw ? Math.PI / 2 : 0); return { x, z, w: sw ? l : w, l: sw ? w : l, c: Math.cos(ph), s: Math.sin(ph), ph, g, e, r: s, t: ty === 0 ? 0 : ty < 3 ? 1 : 3 }; });
@@ -43,7 +44,7 @@ Object.assign(World3D.prototype, {
       const inside = (X, Z, me, y) => parts.some((q) => { if (q === me) return false; const dx = X - q.x, dz = Z - q.z, u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c; return Math.abs(u) < q.w / 2 && Math.abs(v) < q.l / 2 && y < roofAt(q, v) - 0.3; });
       let best = null, hkSign = null;
       for (const q of parts) {
-        const at = (u, y, v) => [q.x + u * q.c + v * q.s, y, q.z - u * q.s + v * q.c], W = q.w / 2, L = q.l / 2, y0 = q.g - 1.2;
+        const at = (u, y, v) => [q.x + u * q.c + v * q.s, y, q.z - u * q.s + v * q.c], W = q.w / 2, L = q.l / 2, y0 = Math.min(q.g - 1.2, ...[[-W, -L], [W, -L], [-W, L], [W, L]].map(([u, v]) => gy(q.x + u * q.c + v * q.s, q.z - u * q.s + v * q.c) - 0.4));
         const box = (u, y, v, w, h, l, hex) => { const a = u - w / 2, A = u + w / 2, m = y - h / 2, M = y + h / 2, n = v - l / 2, N = v + l / 2; quad(at(a, m, N), at(A, m, N), at(A, M, N), at(a, M, N), hex); quad(at(A, m, n), at(a, m, n), at(a, M, n), at(A, M, n), hex); quad(at(A, m, N), at(A, m, n), at(A, M, n), at(A, M, N), hex); quad(at(a, m, n), at(a, m, N), at(a, M, N), at(a, M, n), hex); quad(at(a, M, N), at(A, M, N), at(A, M, n), at(a, M, n), hex); quad(at(a, m, n), at(A, m, n), at(A, m, N), at(a, m, N), hex); };
         const gmax = Math.max(gy(...[at(-W, 0, -L), at(W, 0, L)].map((p) => p)[0].filter((_, i) => i !== 1)), gy(at(W, 0, L)[0], at(W, 0, L)[2]));
         const eL = roofAt(q, -L), eR = roofAt(q, L), stone = q.g + (big ? 1 : 0.7), low = gs ? Math.min(eL, eR) - 1.1 : hk ? Math.min(eL, eR) + 0.2 : big ? Math.min(q.g + 4.2 + (eL - q.g > 9 ? 2.9 : 0), Math.min(eL, eR)) : b.v ? q.g + 3.1 : stone, up = chapel ? 0xd3ccbd : wood, mid = plaster; void gmax;
