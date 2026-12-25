@@ -427,7 +427,7 @@ class AlpineAudio {
   /** Ločeni jakosti: radio in zvoki gore (0–100) */
   setLevels(music = 70, sfx = 80) {
     this.musicV = music; this.sfxV = sfx; if (!this.ctx) return;
-    const t = this.ctx.currentTime, k = sfx / 80; this.sfx.gain.setTargetAtTime(0.75 * k, t, 0.1); this.amb.gain.setTargetAtTime(0.55 * k, t, 0.1);
+    const t = this.ctx.currentTime, k = sfx / 80; this.sfx.gain.setTargetAtTime(0.75 * k, t, 0.1); if (this.dry) this.dry.gain.setTargetAtTime(0.75 * k, t, 0.1); this.amb.gain.setTargetAtTime(0.55 * k, t, 0.1);
   }
 
   /** Izbira postaje; null izklopi radio */
@@ -518,26 +518,80 @@ class AlpineAudio {
     const g = 0.2 / Math.sqrt(s2 / n); for (let i = 0; i < n; i++) d[i] = Math.max(-1, Math.min(1, d[i] * g)); return B;
   }
 
+  /** Pravi posnetki (sneg z Zvona, veter, navijači, zvonci); dokler se ne naložijo, igra uporablja izdelani šum */
+  async _loadSnd() {
+    if (this._sndP) return; this._sndP = true; const c = this.ctx, get = async (n) => { const r = await fetch(`snd/${n}.mp3`); if (!r.ok) throw new Error(n); const b = await r.arrayBuffer(); return new Promise((ok, no) => { const p = c.decodeAudioData(b, ok, no); if (p && p.catch) p.catch(no); }); };
+    // del posnetka kot zanka brez šiva (zadnjih x sekund se prelije v začetek)
+    const loop = (B, t0, len, x = 0.12) => { const sr = B.sampleRate, n = Math.floor(len * sr), k = Math.floor(x * sr), o = Math.floor(t0 * sr), out = c.createBuffer(B.numberOfChannels, n - k, sr); for (let ch = 0; ch < B.numberOfChannels; ch++) { const S = B.getChannelData(ch), D = out.getChannelData(ch); for (let i = 0; i < n - k; i++) { const u = i / k; D[i] = i < k ? S[o + i] * Math.sqrt(u) + S[o + n - k + i] * Math.sqrt(1 - u) : S[o + i]; } } return out; };
+    const part = (B, t0, len) => { const sr = B.sampleRate, n = Math.floor(len * sr), o = Math.floor(t0 * sr), out = c.createBuffer(1, n, sr); out.getChannelData(0).set(B.getChannelData(0).subarray(o, o + n)); return out; };
+    const tryGet = async (n, f) => { try { f(await get(n)); } catch (e) { /* brez posnetka ostane izdelani zvok */ } };
+    await tryGet("ski", (B) => { const L = loop(B, 0.12, 6.2); this.snd.turns = [[6.57, 0.74], [7.43, 0.8], [8.35, 0.5], [8.97, 0.62], [9.71, 0.5]].map(([o, l]) => part(B, o, l + 0.06)); this._skiLayers({ real: L, scrape: this._snowBuffer("scrape") }); });
+    await tryGet("wind", (B) => this._airLayers(loop(B, 0.1, 7.9, 0.4)));
+    await tryGet("crowd", (B) => { const g = this.crowdG = c.createGain(), p = this.crowdP = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), f = this.crowdF = c.createBiquadFilter(), s = c.createBufferSource(); f.type = "lowpass"; f.frequency.value = 2500; g.gain.value = 0; s.buffer = loop(B, 0.1, 6.9, 0.4); s.loop = true; s.connect(f); f.connect(g); g.connect(p); p.connect(this.dry); s.start(); });
+    await tryGet("bells", (B) => { this.snd.bells = [0.05, 1.65, 3.25].map((o) => part(B, o, 1.5)); });
+  }
+
+  /** Plasti smuči. Dve smučki sta dve neodvisni zanki, vsaka malo na svojo stran */
+  _skiLayers(B) {
+    const c = this.ctx, out = this.skiOut; if (this.sk) for (const k in this.sk) { try { this.sk[k].s.stop(); } catch (e) { /* */ } this.sk[k].g.disconnect(); }
+    const real = !!B.real, R = B.real || B.grain, G = B.real || B.glide, L = (buf, type, f, Q, pan = 0) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = Q; g.gain.value = 0; s.connect(F); F.connect(g); if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(out); } else g.connect(out); s.start(c.currentTime, Math.random() * 2); return { s, F, g }; };
+    this.sk = { real: { s: { stop() {} }, g: c.createGain() }, glide: L(G, "lowpass", 500, 0.5), hiss: L(R, "highpass", 3400, 0.4), carveL: L(R, "bandpass", 2100, 0.42, -0.45), carveR: L(R, "bandpass", 2300, 0.42, 0.45), body: L(R, "bandpass", 380, 0.7), skid: L(R, "bandpass", 1100, 0.3), chat: L(B.scrape, "bandpass", 640, 0.6), ice: L(R, "bandpass", 5200, 1.6) }; this.skReal = real;
+    // drget robnikov pri drsenju postrani: hrapava zanka trese glasnost struženja
+    const m = c.createBufferSource(), mg = this.skTrem = c.createGain(), lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 46; m.buffer = B.scrape; m.loop = true; mg.gain.value = 0; m.connect(lp); lp.connect(mg); mg.connect(this.sk.skid.g.gain); m.start();
+  }
+
+  /** Veter ob čeladi: globoko bobnenje, šum in tanek pisk visoke hitrosti */
+  _airLayers(B) {
+    const c = this.ctx, L = (type, f, Q) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = B; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = Q; g.gain.value = 0; s.connect(F); F.connect(g); g.connect(this.airPan); s.start(c.currentTime, Math.random() * 3); return { s, F, g }; };
+    this.air = { low: L("lowpass", 260, 0.6), mid: L("bandpass", 800, 0.45), high: L("highpass", 2600, 0.5) };
+  }
+
   _initSki() {
-    const c = this.ctx, out = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : null; out.gain.value = 1.35; if (pan) { out.connect(pan); pan.connect(this.sfx); } else out.connect(this.sfx); this.skiPan = pan;
-    const B = { grain: this._snowBuffer("grain"), scrape: this._snowBuffer("scrape"), glide: this._snowBuffer("glide") }, L = (buf, type, f, Q) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = B[buf]; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = Q; g.gain.value = 0; s.connect(F); F.connect(g); g.connect(out); s.start(c.currentTime, Math.random() * 2); return { s, F, g }; };
-    { const D = c.createDelay(0.2), fb = c.createGain(), lp = c.createBiquadFilter(); D.delayTime.value = 0.047; fb.gain.value = 0.52; lp.type = "lowpass"; lp.frequency.value = 2600; this.skiEcho = c.createGain(); this.skiEcho.gain.value = 0; out.connect(this.skiEcho); this.skiEcho.connect(D); D.connect(lp); lp.connect(fb); fb.connect(D); lp.connect(pan || this.sfx); }      // odmev v tunelu
-    this.sk = { glide: L("glide", "lowpass", 500, 0.5), hiss: L("grain", "bandpass", 3200, 0.5), carve: L("grain", "bandpass", 2100, 0.8), body: L("scrape", "bandpass", 420, 0.9), skid: L("scrape", "bandpass", 1100, 0.45), ice: L("scrape", "bandpass", 3900, 3.2) };
+    const c = this.ctx, P = () => (c.createStereoPanner ? c.createStereoPanner() : c.createGain()); this.snd = { turns: [], bells: [] };
+    this.dry = c.createGain(); this.dry.gain.value = this.sfx.gain.value; this.dry.connect(this.master);      // brez dolgega odmeva: na odprtem snegu ga ni
+    const out = this.skiOut = c.createGain(), pan = this.skiPan = P(); out.gain.value = 1.12; out.connect(pan); pan.connect(this.dry); this.airPan = P(); this.airPan.connect(this.dry);
+    { const D = c.createDelay(0.2), fb = c.createGain(), lp = c.createBiquadFilter(); D.delayTime.value = 0.047; fb.gain.value = 0.52; lp.type = "lowpass"; lp.frequency.value = 2600; this.skiEcho = c.createGain(); this.skiEcho.gain.value = 0; out.connect(this.skiEcho); this.skiEcho.connect(D); D.connect(lp); lp.connect(fb); fb.connect(D); lp.connect(this.dry); }      // odmev v tunelu
+    this._skiLayers({ grain: this._snowBuffer("grain"), scrape: this._snowBuffer("scrape"), glide: this._snowBuffer("glide") });
+  }
+
+  /** En sam posnetek: zavoj, zvonec … */
+  _shot(buf, vol, rate = 1, pan = 0, f = 0, type = "lowpass", when = 0) {
+    if (!buf || !this.ctx) return; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + when; let n = s; s.buffer = buf; s.playbackRate.value = rate; if (f) { const F = c.createBiquadFilter(); F.type = type; F.frequency.value = f; n.connect(F); n = F; } n.connect(g); g.gain.value = vol; if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(this.dry); } else g.connect(this.dry); s.start(t);
+  }
+
+  /** Švist mimo vratc, mreže ali stebra */
+  whoosh(speed, pan, near = 1) {
+    if (!this.ctx || !this.enabled || speed < 7) return; const c = this.ctx, t = c.currentTime, s = this._noiseSource(), F = c.createBiquadFilter(), g = c.createGain(), d = clamp(5.5 / speed, 0.16, 0.5), v = clamp(speed / 30, 0, 1) ** 1.4 * 0.42 * near; F.type = "bandpass"; F.Q.value = 0.8; F.frequency.setValueAtTime(1500 + speed * 26, t); F.frequency.exponentialRampToValueAtTime(420 + speed * 6, t + d * 1.5); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.001, v), t + d * 0.42); g.gain.exponentialRampToValueAtTime(0.0001, t + d * 1.6); s.connect(F); F.connect(g); if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.setValueAtTime(clamp(pan * 0.5, -1, 1), t); p.pan.linearRampToValueAtTime(clamp(pan, -1, 1), t + d * 1.2); g.connect(p); p.connect(this.dry); } else g.connect(this.dry); s.start(t, Math.random() * 2); s.stop(t + d * 1.7);
   }
 
   /** Smuči na snegu: drsenje, rez robnika, struženje postrani, led in pršič */
   _skiMix(info, now, speed, on) {
-    const K = this.sk, set = (l, v, f, r, tc = 0.045) => { l.g.gain.setTargetAtTime(v, now, on ? tc : 0.05); if (f) l.F.frequency.setTargetAtTime(f, now, 0.06); if (r) l.s.playbackRate.setTargetAtTime(r, now, 0.08); };
-    if (!on) { for (const k in K) set(K[k], 0); return; }
-    const sp = clamp(speed / 26, 0, 1.15), roll = clamp(speed / 4, 0, 1), ice = info.skiIce || 0, edge = clamp((info.skiEdge || 0) * 1.25, 0, 1.3), skid = clamp((info.skiSkid || 0) * 1.3 + (info.skiBrake ? 0.75 * roll : 0), 0, 1.3), soft = info.skiPowder ? 1 : 0, hard = 1 - soft * 0.8, rate = 0.62 + sp * 0.75;
-    set(K.glide, roll * (0.1 + sp * 0.5 + soft * 0.35), 260 + speed * 26 + soft * 160, 0.8 + sp * 0.5);
-    set(K.hiss, roll * hard * (0.05 + sp * 0.34), 2400 + speed * 75, rate);
-    set(K.carve, roll * hard * Math.pow(edge, 0.85) * (0.3 + sp * 1.25), 1500 + edge * 1300 + speed * 22 + ice * 700, rate * (0.92 + edge * 0.22));
-    set(K.body, roll * hard * (edge * 0.35 + skid * 0.6) * (0.35 + sp * 0.9), 300 + speed * 9, 0.8 + sp * 0.5);
-    set(K.skid, roll * (1 - soft * 0.55) * skid * (0.45 + sp * 1.15), (soft ? 520 : 900) + speed * 16 + ice * 800, 0.85 + sp * 0.4);
-    set(K.ice, roll * ice * (edge * 0.45 + skid * 0.7) * (0.3 + sp), 3300 + edge * 900, 0.9 + sp * 0.5);
+    const K = this.sk, set = (l, v, f, r, tc = 0.045) => { l.g.gain.setTargetAtTime(v, now, on ? tc : 0.04); if (f) l.F.frequency.setTargetAtTime(f, now, 0.06); if (r) l.s.playbackRate.setTargetAtTime(r, now, 0.08); };
     if (this.skiEcho) this.skiEcho.gain.setTargetAtTime((info.skiTunnel || 0) * 0.85, now, 0.06);
-    if (this.skiPan) this.skiPan.pan.setTargetAtTime(clamp(-(info.skiTurn || 0) * 0.32, -0.32, 0.32), now, 0.08);
+    const turn = info.skiTurn || 0; if (this.skiPan.pan) this.skiPan.pan.setTargetAtTime(clamp(-turn * 0.24, -0.24, 0.24), now, 0.08);
+    if (!on) { for (const k in K) if (K[k].F) set(K[k], 0); this.skTrem.gain.setTargetAtTime(0, now, 0.03); return; }
+    const sp = clamp(speed / 26, 0, 1.2), roll = clamp(speed / 4, 0, 1), ice = info.skiIce || 0, force = clamp((info.skiG || 0) / 11, 0, 1.3), edge = clamp((info.skiEdge || 0) * 0.75 + force * 0.65, 0, 1.35), skid = clamp((info.skiSkid || 0) * 1.3 + (info.skiBrake ? 0.8 * roll : 0), 0, 1.3), soft = info.skiPowder ? 1 : 0, hard = 1 - soft * 0.82, rate = 0.72 + sp * 0.36, l = clamp(0.62 + turn * 0.5, 0.25, 1), r = clamp(0.62 - turn * 0.5, 0.25, 1);
+    const cut = roll * hard * Math.pow(edge, 1.15) * (0.22 + sp * 1.2) * (1 - 0.45 * clamp(skid, 0, 1)), f = 1500 + edge * 1500 + speed * 24 + ice * 700;
+    set(K.glide, roll * (0.12 + sp * 0.42 + soft * 0.5), 240 + speed * 22 + soft * 260, 0.55 + sp * 0.3);
+    set(K.hiss, roll * hard * (0.03 + sp * 0.17), 3000 + speed * 45, rate);
+    set(K.carveL, cut * l, f, rate * (0.95 + edge * 0.16)); set(K.carveR, cut * r, f * 1.12, rate * (1 + edge * 0.16));      // skiTurn > 0 je zavoj v desno; zunanja smučka nosi več in se bolj sliši
+    set(K.body, roll * hard * (edge * 0.55 + skid * 0.5) * (0.2 + sp), 280 + speed * 7 + edge * 90, 0.7 + sp * 0.25);
+    const sv = roll * (1 - soft * 0.5) * skid * (0.35 + sp * 1.1); set(K.skid, sv, (soft ? 520 : 850) + speed * 18 + ice * 900, 0.8 + sp * 0.3); this.skTrem.gain.setTargetAtTime(sv * hard * 3.2, now, 0.05);
+    set(K.chat, roll * hard * (skid * 0.55 + clamp(edge - 0.75, 0, 1) * 0.5) * (0.2 + sp * 0.8), 520 + speed * 10, 0.8 + sp * 0.6);
+    set(K.ice, roll * ice * (edge * 0.5 + skid * 0.8) * (0.3 + sp), 4600 + edge * 1500, 1 + sp * 0.3);
+  }
+
+  /** Veter ob čeladi raste s kvadratom hitrosti; v preži je bolj piskajoč in tišji, pokonci in v zraku glasnejši */
+  _airMix(info, now, speed, ski) {
+    const A = this.air; if (!A) return; const v = ski ? clamp(speed / 30, 0, 1.2) : 0, tuck = info.skiTuck ? 1 : 0, up = 1 + (info.onGround ? 0 : 0.35) - tuck * 0.22, tn = 1 - 0.6 * (info.skiTunnel || 0), gust = 1 + 0.16 * Math.sin(now * 1.7) + 0.1 * Math.sin(now * 4.3 + 1), set = (l, g, f) => { l.g.gain.setTargetAtTime(g, now, 0.12); l.F.frequency.setTargetAtTime(f, now, 0.15); };
+    set(A.low, v * v * 1.5 * up * gust * tn, 170 + speed * 9); set(A.mid, Math.pow(v, 2.2) * 1.15 * up * gust * tn, 480 + speed * 26 + tuck * 180); set(A.high, Math.pow(v, 3) * (0.7 + tuck * 0.35) * tn, 2300 + speed * 50);
+    if (this.airPan.pan) this.airPan.pan.setTargetAtTime(clamp((info.skiTurn || 0) * 0.3, -0.3, 0.3), now, 0.2);
+  }
+
+  /** Navijači: c = { k: 0–1 bližina, pan } */
+  crowd(c, now) {
+    const k = c ? c.k : 0; if (!this.crowdG) return; this.crowdG.gain.setTargetAtTime(k * (0.85 + 0.15 * Math.sin(now * 1.3)), now, 0.25); this.crowdF.frequency.setTargetAtTime(900 + 4200 * k, now, 0.25); if (this.crowdP.pan) this.crowdP.pan.setTargetAtTime(clamp(c ? c.pan : 0, -0.8, 0.8), now, 0.2);
+    if (k > 0.1 && this.snd.bells.length && now > (this._bellT || 0)) { this._bellT = now + 0.35 + Math.random() * (1.7 - k); this._shot(this.snd.bells[Math.floor(Math.random() * 3)], 0.05 + 0.3 * k * (0.5 + Math.random() * 0.5), 0.9 + Math.random() * 0.25, (c.pan || 0) + Math.random() * 0.8 - 0.4, 1400 + 5000 * k); }
   }
 
   /* --- brnenje žičnic --- */
@@ -825,14 +879,16 @@ class AlpineAudio {
       case "tired": this._noiseBurst(now, 0.5, 900, 0.8, 0.12); this._tone(now, 330, 0.4, 0.06, "sine", 220); break;
       case "order": this._tone(now, 1560, 0.35, 0.05, "sine"); this._tone(now + 0.07, 2090, 0.3, 0.04, "sine"); break;
       case "fed": this._tone(now, 523, 0.2, 0.07, "triangle"); this._tone(now + 0.11, 659, 0.2, 0.07, "triangle"); this._tone(now + 0.22, 784, 0.35, 0.08, "triangle"); break;
-      case "turn": this._noiseBurst(now, 0.2 + Math.random() * 0.08, 1500 + Math.random() * 700, 0.7, 0.1 + 0.12 * clamp((this.turnV || 0) / 20, 0, 1)); break;
-      case "land":
-        this._tone(now, 95, 0.18, 0.25, "sine", 45);
-        this._noiseBurst(now, 0.25, 900, 0.7, 0.25);
-        break;
+      case "turn": { const v = this.turnV || 0, T = this.snd.turns; if (T.length) { const k = v > 13 ? Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 3); this._shot(T[k], (0.18 + 0.85 * clamp(v / 26, 0, 1)) * (k < 2 ? 1 : 0.8), 0.86 + v * 0.008 + Math.random() * 0.12, (this.turnP || 0) * 0.35); } else this._noiseBurst(now, 0.2 + Math.random() * 0.08, 1500 + Math.random() * 700, 0.7, 0.1 + 0.12 * clamp(v / 20, 0, 1)); break; }
+      case "beep": this._tone(now, 880, 0.15, 0.62, "sine"); this._tone(now, 1760, 0.1, 0.12, "sine"); break;
+      case "beepGo": this._tone(now, 1318, 0.62, 0.7, "sine"); this._tone(now, 2637, 0.45, 0.14, "sine"); this._noiseBurst(now + 0.02, 0.05, 2400, 2, 0.6); if (this.snd.turns.length) for (let i = 0; i < 4; i++) { this._shot(this.snd.turns[2 + (i % 3)], 0.6 - i * 0.08, 1.25 + (i % 2) * 0.1, i % 2 ? 0.4 : -0.4, 0, "lowpass", 0.12 + i * 0.36); this._noiseBurst(now + 0.14 + i * 0.36, 0.05, 900, 1.5, 0.2 - i * 0.03); } break;
+      case "gatehit": this._noiseBurst(now, 0.1, 950, 0.7, 2.4); this._noiseBurst(now + 0.05, 0.18, 2100, 0.6, 0.9); this._tone(now, 190, 0.12, 0.8, "triangle", 80); break;
+      case "land": { const h = clamp((this.landV || 0.4), 0.15, 1.2);
+        this._tone(now, 88, 0.2, 0.35 + 0.6 * h, "sine", 40); this._noiseBurst(now, 0.14, 420, 0.7, 0.9 * h, "lowpass"); this._shot(this.snd.turns[1], 0.95 * h, 0.8, 0, 3400); if (!this.snd.turns.length) this._noiseBurst(now, 0.25, 900, 0.7, 0.25);
+        break; }
       case "crash":
-        this._noiseBurst(now, 0.7, 500, 0.6, 0.5, "lowpass");
-        this._tone(now, 80, 0.5, 0.3, "sine", 35);
+        this._noiseBurst(now, 0.7, 500, 0.6, 1.1, "lowpass"); this._tone(now, 80, 0.5, 0.8, "sine", 35);
+        for (let i = 0; i < 5; i++) { this._shot(this.snd.turns[i % 2], 1.1 - i * 0.18, 0.6 + Math.random() * 0.3, Math.random() * 1.2 - 0.6, 2600, "lowpass", i * 0.19 + Math.random() * 0.06); if (i) this._tone(now + i * 0.21, 95 - i * 8, 0.12, 0.2 - i * 0.03, "sine", 45); } this._noiseBurst(now + 0.16, 0.06, 1700, 3, 0.24); this._noiseBurst(now + 0.41, 0.05, 2300, 3, 0.16);
         break;
       case "heli": {
         const ctx = this.ctx;
@@ -884,22 +940,22 @@ class AlpineAudio {
     const now = this.ctx.currentTime;
     this.night = info.night || 0;
     if (info.mode !== this.mode) this.mode = info.mode;
-    const ski = this.mode === "ski";
+    const ski = this.mode === "ski"; if (ski && !this._sndP) this._loadSnd();
     this.sunK = info.sun || 0; this._party(info.party || 0);
     const near = (1 - Math.min(1, (info.party || 0) * 4)) * (this.musicV === undefined ? 0.7 : this.musicV / 100), musicTarget = this.station === "mir" ? near * 0.5 : 0;
-    this.radioOut.gain.setTargetAtTime(near * (ski ? 0.5 - 0.26 * clamp((info.skiSpeed || 0) / 14, 0, 1) : 0.56), now, 0.25);
+    this.radioOut.gain.setTargetAtTime(near * (ski ? (info.live ? 0.3 : 0.5) * (1 - 0.66 * clamp((info.skiSpeed || 0) / 14, 0, 1)) : 0.56), now, 0.25);
     this._nature(info, now);
     this.music.gain.setTargetAtTime(musicTarget, now, 0.8);
     // veter
     const wind = info.wind || 3;
     const gust = 0.75 + 0.25 * Math.sin(now * 0.7) + 0.15 * Math.sin(now * 2.3);
     const speed = ski ? info.skiSpeed || 0 : 0;
-    const windVol = clamp(0.015 + (wind / 25) * 0.16, 0, 0.25) * gust + (ski ? Math.pow(clamp(speed / 31, 0, 1.15), 1.6) * 0.3 : 0);
+    const windVol = clamp(0.015 + (wind / 25) * 0.16, 0, 0.25) * gust + (ski && !this.air ? Math.pow(clamp(speed / 31, 0, 1.15), 1.6) * 0.3 : 0);
     this.windGain.gain.setTargetAtTime(windVol, now, 0.4);
     this.windFilter.frequency.setTargetAtTime(320 + wind * 18 + speed * (ski ? 26 : 14), now, 0.25);
     this.whistleGain.gain.setTargetAtTime(wind > 12 ? (wind - 12) / 40 * gust : 0, now, 0.6);
     // smuči
-    this._skiMix(info, now, speed, ski && !!info.onGround);
+    this._skiMix(info, now, speed, ski && !!info.onGround); this._airMix(info, now, speed, ski); this.crowd(ski ? info.crowd : null, now);
     // žičnice
     this._cat(info.cat);
     const prox = ski ? 0 : info.liftProx || 0;
@@ -2888,7 +2944,7 @@ async function boot() {
     onLive, liveGo: () => lv("go"),
     onSar: (n) => { audio.play("fanfare"); setTimeout(() => audio.play("cash"), 500); return rxSar(n); },
     onTour, onGroom: (r) => { audio.play("fanfare"); if (r.pay) setTimeout(() => audio.play("cash"), 500); return r.pay ? rxCat(r.stars) : 0; }, onCatSki: (id) => { ski._teardown(true); ski.tour = null; ski.at = null; enterSki(id); },
-    onCue: (c) => { audio.play({ start: "bell", gate: "coin", miss: "error", tired: "tired", breath: "breath", order: "order", fed: "fed", heli: "heli" }[c] || "click"); if (c === "gate") haptic(8); }
+    onCue: (c) => { if (c === "gatehit") { audio.play("gatehit"); haptic(12); return; } if (ski && ski.live) { if (c === "gate") { haptic(8); return; } if (c === "tap" || (c === "start" && !ski.fin)) { audio.play(c === "tap" ? "beep" : "beepGo"); return; } } audio.play({ start: "bell", gate: "coin", miss: "error", tired: "tired", breath: "breath", order: "order", fed: "fed", heli: "heli" }[c] || "click"); if (c === "gate") haptic(8); }
   });
 
   bindUi();
@@ -2988,7 +3044,7 @@ function loop(now) {
     skiSpeed: skiing && !ski.cat ? ski.vel.length() : 0,
     skiEdge: skiing ? ski.edge || 0 : 0,
     skiSkid: skiing ? ski.skid || 0 : 0,
-    skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? ski.steerS || 0 : 0,
+    live: skiing && !!ski.live, skiG: skiing ? Math.abs(ski.latAcc || 0) : 0, skiTuck: skiing && !!ski.tuckOn, crowd: skiing ? crowdNear() : null, skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? -(ski.steerS || 0) : 0,
     skiPowder: skiing && (ski.surf === "powder" || !!(ski.cond && ski.cond.fresh)), skiIce: skiing ? ski.icy || 0 : 0,
     onGround: skiing ? ski.onGround && ski.state === "run" : false,
     cat: skiing && ski.cat ? { v: Math.abs(ski.cat.v), load: ski.cat.pit || 0, down: ski.cat.lift < 0.5 } : null,
@@ -3048,13 +3104,30 @@ async function liveWeather(say) {
   if (w && say) toast(t("wx.now", { temp: fmtNumber(w.temp, 1), what: t(WEATHER[w.id].nameKey).toLowerCase() }), "info");
 }
 
+/** Kako blizu so navijači in na kateri strani */
+function crowdNear() {
+  const Z = world && world.stage; if (!Z || !ski.live) return null; const n = performance.now(), c = crowdNear.c || (crowdNear.c = { k: 0, pan: 0, t: 0 }); if (n - c.t < 110) return c; c.t = n;
+  const p = ski.pos, sx = Math.cos(ski.yaw), sz = -Math.sin(ski.yaw); let k = 0, q = 0; for (const w of Z.who) { const dx = w.x - p.x, dz = w.z - p.z, d2 = dx * dx + dz * dz; if (d2 > 8100) continue; const g = 1 / (1 + d2 / 190); k += g; q -= g * (dx * sx + dz * sz) / (Math.sqrt(d2) + 1); }
+  c.pan = k > 0 ? q / k : 0; c.k = clamp(k / 9, 0, 1) * (ski.fin && ski.fin.ok ? 1 : 0.85); return c;
+}
+/** Švist, ko peljemo tik mimo stebra, drevesa ali vratc */
+function passSounds() {
+  const v = ski.vel.length(), p = ski.pos, n = performance.now(); if (v < 7 || !ski.onGround && !ski.live) return; const fx = ski.vel.x / v, fz = ski.vel.z / v, P = passSounds.m || (passSounds.m = new Map());
+  const chk = (id, x, z, R, k) => { const dx = x - p.x, dz = z - p.z, a = dx * fx + dz * fz, l = dx * fz - dz * fx, o = P.get(id); P.set(id, a); if (o > 0 && a <= 0 && Math.abs(l) < R) audio.whoosh(v, l > 0 ? -0.8 : 0.8, k * (1 - Math.abs(l) / R * 0.7)); };
+  if (P.size > 400) P.clear();
+  const G = ski.course && ski.course.gates, r = ski.race; if (G && r) for (let i = Math.max(0, r.next - 1); i < Math.min(G.length, r.next + 1); i++) for (const s of [-1, 1]) chk(`g${i}${s}`, G[i].x + G[i].nx * s * G[i].half, G[i].z + G[i].nz * s * G[i].half, 9, 1);
+  if (n - (passSounds.t || 0) > 60) { passSounds.t = n; passSounds.o = ski._nearbyObstacles ? [...ski._nearbyObstacles(p.x, p.z)].slice(0, 40) : []; } for (const q of passSounds.o || []) chk(`${q.x | 0},${q.z | 0}`, q.x, q.z, 7, q.kind === "tree" ? 0.55 : 0.9);
+}
 function trackSkiSounds() {
   if (ski.state === "crash" && skiPrev.state !== "crash") audio.play("crash");
-  if (ski.onGround && !skiPrev.onGround && ski.state === "run") audio.play("land");
+  if (!ski.onGround) { skiPrev.vy = Math.min(skiPrev.vy || 0, ski.vel.y); skiPrev.airT = (skiPrev.airT || 0) + 1; }
+  if (ski.onGround && !skiPrev.onGround && ski.state === "run" && (skiPrev.airT || 0) > 7) { audio.landV = 0.2 + Math.min(1, (skiPrev.airT || 0) / 55); audio.play("land"); }
+  if (ski.onGround) { skiPrev.vy = 0; skiPrev.airT = 0; }
   if (ski.coins > skiPrev.coins) audio.play("coin");
-  if (ski.score - skiPrev.score >= 300 && ski.state === "run") audio.play("trick");
+  if (ski.score - skiPrev.score >= 300 && ski.state === "run" && !ski.live) audio.play("trick");
   // vsak nov zavoj zareže v sneg
-  if (ski.onGround && ski.state === "run" && ski.turnSign !== skiPrev.turn) { skiPrev.turn = ski.turnSign; audio.turnV = ski.vel.length(); if (audio.turnV > 5) audio.play("turn"); }
+  if (ski.onGround && ski.state === "run" && ski.turnSign !== skiPrev.turn) { skiPrev.turn = ski.turnSign; audio.turnV = ski.vel.length(); audio.turnP = ski.turnSign > 0 ? 1 : -1; if (audio.turnV > 5) audio.play("turn"); }
+  passSounds();
   skiPrev.onGround = ski.onGround;
   skiPrev.state = ski.state;
   skiPrev.score = ski.score;

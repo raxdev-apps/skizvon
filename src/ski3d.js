@@ -2080,7 +2080,7 @@ class SkiMode {
       const dx = pos.x - g.x, dz = pos.z - g.z, a = dx * g.tx + dz * g.tz, l = dx * g.nx + dz * g.nz;
       if (a >= 0) {
         g.done = true;
-        if (r.gm && this.pos.y - this._groundY(pos.x, pos.z) < 1.6) for (const q of [-1, 1]) if (l * q > g.half - 0.65 && l * q < g.half + 1.7) r.gm.hit(g.x + g.nx * g.half * q, g.z + g.nz * g.half * q, this.yaw);
+        if (r.gm && this.pos.y - this._groundY(pos.x, pos.z) < 1.6) for (const q of [-1, 1]) if (l * q > g.half - 0.65 && l * q < g.half + 1.7) { r.gm.hit(g.x + g.nx * g.half * q, g.z + g.nz * g.half * q, this.yaw); if (this.opts.onCue) this.opts.onCue("gatehit"); }
         const i = r.next++;
         if (Math.abs(l) <= g.half + 0.3) {
           r.passed++; (r.res = r.res || [])[i] = 1;
