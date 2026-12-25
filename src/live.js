@@ -34,8 +34,9 @@ const SkiLive = {
   _liveGates(C, rec) {
     const grp = new THREE.Group(), gates = [], L = rec.length; this._vcMat = this._vcMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: THREE.DoubleSide });
     let side = 1; const gl = [];
+    const sT = this._tunnelAt(rec);
     for (let a = Math.max(34, C.step * 1.2); a < L - 38; a += C.step) {
-      const pt = this._pointAt(a), A = this._pointAt(Math.min(L, a + 20)), bend = Math.abs(Math.atan2(pt.tx * A.tz - pt.tz * A.tx, pt.tx * A.tx + pt.tz * A.tz)), amp = C.amp * (1 - clamp(bend * 1.4, 0, 0.75)) * (C.top ? sstep(30, 100, a) : sstep(20, 80, a));
+      const pt = this._pointAt(a), A = this._pointAt(Math.min(L, a + 20)), bend = Math.abs(Math.atan2(pt.tx * A.tz - pt.tz * A.tx, pt.tx * A.tx + pt.tz * A.tz)), amp = C.amp * (1 - clamp(bend * 1.4, 0, 0.75)) * (C.top ? sstep(30, 100, a) : sstep(20, 80, a)) * (sT < 0 ? 1 : sstep(16, 90, Math.abs(a - sT))); if (sT >= 0 && Math.abs(a - sT) < 20) continue;
       const bad = (o) => { const X = pt.x + pt.nx * o, Z = pt.z + pt.nz * o; return this._nearObstacle(X, Z, C.half + 2.2) || this._nearObstacle(X + pt.tx * 8, Z + pt.tz * 8, C.half); }, o = [1, 0.5, 0, -0.6, 1.8, -1.6, 2.6, -2.6].map((k) => side * amp * k).find((v) => !bad(v)); if (o === undefined) { side = -side; continue; }
       const x = pt.x + pt.nx * o, z = pt.z + pt.nz * o, col = side > 0 ? 0xe02440 : 0x1d5cff, ny = Math.atan2(pt.nx, pt.nz);
       for (const s of [-1, 1]) gl.push({ x: x + pt.nx * s * C.half, z: z + pt.nz * s * C.half, col, i: gates.length, kind: C.kind, yaw: s > 0 ? ny : ny + Math.PI });
@@ -52,6 +53,9 @@ const SkiLive = {
     this.root.add(grp); this.course.gates = gates; this.race = { p: rec, kind: C.kind, along: 0, grp, gm, t: 0, missed: 0, passed: 0, next: 0, splits: [], best: null, ref: C.gold }; this.world.skiRacing = true; this.score = this.penalty = 0; this.trickLog = []; this.topSpeed = this.totalAir = 0; this._markNext(); return gates;
   },
 
+  /** Kje na trasi je tunel (m od starta), -1 če ga ni */
+  _tunnelAt(rec) { const T = this.world.tunnel; if (!T) return -1; let b = 9, r = -1; rec.points.forEach((q, i) => { const e = Math.hypot(q.x - T.x, q.z - T.z); if (e < b) { b = e; r = rec.cum[i]; } }); return r; },
+
   /** Oprema tekmovalne proge: modre črtice, smrekove vejice na snegu in varnostne mreže. Ob njih oko zazna hitrost. */
   _raceDress(C, rec, gates, grp) {
     const L = rec.length, rng = ((q) => () => { q = (q + 0x6d2b79f5) | 0; let t = Math.imul(q ^ (q >>> 15), 1 | q); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; })(C.no * 977), off = (a) => { let j = gates.findIndex((q) => q.along >= a); if (j < 0) j = gates.length; const A = gates[j - 1] || { along: 11, off: 0 }, E = gates[j] || { along: L - 14, off: 0 }, k = clamp((a - A.along) / (E.along - A.along || 1), 0, 1); return lerp(A.off, E.off, k * k * (3 - 2 * k)); };
@@ -65,7 +69,8 @@ const SkiLive = {
     const near = (M) => { M.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n float nD = smoothstep(5.5, 10.5, length(vViewPosition)), nH = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (nH >= nD) discard;"); }; M.customProgramCacheKey = () => "liveNear1"; };
     // mreže B: v odsekih po 40 do 70 m, kjer ob progi ni žičnic, hiš in drugih prog
     const nv = [], nu = [], ni = [], posts = []; let run = 0; const W = Math.min(C.w / 2 - 1.5, H + (C.kind === "downhill" ? 13 : 7.5));
-    for (const s of [-1, 1]) { let prev = null, len = 0, gap = s > 0 ? 30 : 0; for (let a = 150; a < L - 60; a += 3) { if (gap > 0) { gap -= 3; prev = null; continue; } const p = this._pointAt(a), o = off(a) * 0.35 + s * W, x = p.x + p.nx * o, z = p.z + p.nz * o; if (this._nearObstacle(x, z, 2.2) || rec.points.some((q, i) => Math.abs(rec.cum[i] - a) > 40 && Math.hypot(q.x - x, q.z - z) < W * 0.8)) { prev = null; gap = 12; continue; }
+    const sT = this._tunnelAt(rec), near0 = (a) => (sT < 0 ? 1 : a < sT ? sstep(12, 48, sT - a) : sstep(12, 34, a - sT));
+    for (const s of [-1, 1]) { let prev = null, len = 0, gap = s > 0 ? 30 : 0; for (let a = 150; a < L - 60; a += 3) { if (sT >= 0 && Math.abs(a - sT) < 12) { prev = null; len = gap = 0; continue; } if (sT >= 0 && a < sT && sT - a < 50) gap = len = 0; if (gap > 0) { gap -= 3; prev = null; continue; } const p = this._pointAt(a), nT = near0(a), o = off(a) * 0.35 * nT + s * lerp(6.7, W, nT), x = p.x + p.nx * o, z = p.z + p.nz * o; if (this._nearObstacle(x, z, 2.2) || rec.points.some((q, i) => Math.abs(rec.cum[i] - a) > 40 && Math.hypot(q.x - x, q.z - z) < W * 0.8)) { prev = null; gap = 12; continue; }
       const y = this._groundY(x, z), b = nv.length / 3; nv.push(x, y, z, x, y + 1.75, z); nu.push(run, 0, run, 1); if (prev !== null) ni.push(prev, prev + 1, b, prev + 1, b + 1, b); prev = b; run += 1.5; posts.push([x, y, z]); len += 3; if (len > 42 + rng() * 34) { len = 0; gap = 24 + rng() * 40; } } }
     if (ni.length) { const n = new THREE.BufferGeometry(); n.setAttribute("position", new THREE.Float32BufferAttribute(nv, 3)); n.setAttribute("uv", new THREE.Float32BufferAttribute(nu, 2)); n.setIndex(ni); n.computeVertexNormals(); const nm = new THREE.Mesh(n, new THREE.MeshStandardMaterial({ color: 0xe5352b, map: this.world.netTex(), transparent: true, alphaTest: 0.12, side: THREE.DoubleSide, roughness: 0.9 })); nm.frustumCulled = false; near(nm.material); grp.add(nm);
       const pg = new THREE.CylinderGeometry(0.028, 0.034, 2, 5); pg.translate(0, 0.95, 0); const im = new THREE.InstancedMesh(pg, new THREE.MeshStandardMaterial({ color: 0xf2c230, roughness: 0.6 }), posts.length); posts.forEach((p, i) => im.setMatrixAt(i, _m4.makeTranslation(p[0], p[1], p[2]))); near(im.material); im.frustumCulled = false; im.castShadow = true; grp.add(im); }

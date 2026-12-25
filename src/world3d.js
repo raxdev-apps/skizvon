@@ -1218,7 +1218,7 @@ class World3D {
     await this._buildTrees();
     report(0.75, "loader.world");
     this._buildVillage();
-    this._buildPanorama(); this._summitLake(); this._rockSpots(); this._rockM = null; if (PROPS.geo) this._propsReady();
+    this._buildPanorama(); this._summitLake(); this._buildTunnel(); this._rockSpots(); this._rockM = null; if (PROPS.geo) this._propsReady();
     this._buildRoad();
     this._buildLake();
     this._buildNightMap(); this._buildGlow();
@@ -2155,6 +2155,7 @@ class World3D {
       tx /= tl; tz /= tl;
       for (const s of [1, -1]) {
         const x = pts[i].x - tz * s * (W * 0.5 + 1.5), z = pts[i].z + tx * s * (W * 0.5 + 1.5);
+        if ((this.d.zvonTail || []).some((q) => Math.hypot(q.x - x, q.z - z) < 17)) continue;      // palice drugih prog ne stojijo sredi tekmovalne proge
         polePos.push({ x, z, y: gy(x, z) });
       }
     }

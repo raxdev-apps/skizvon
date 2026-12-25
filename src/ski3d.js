@@ -1514,6 +1514,7 @@ class SkiMode {
   }
 
   _groundY(x, z) {
+    const T = this.world.tunnel; if (T && this.pos && this.pos.y > T.y + 5.6 && Math.abs(this.pos.x - T.x) < 26 && Math.abs(this.pos.z - T.z) < 26) { const dx = x - T.x, dz = z - T.z; if (Math.abs(dx * T.tx + dz * T.tz) < T.half + 0.6 && Math.abs(dx * T.nx + dz * T.nz) < 14) return Math.max(T.deck, this.gy(x, z)); }      // vožnja čez most
     return this.gy(x, z) + this._kickerHeight(x, z);
   }
 
@@ -1913,8 +1914,15 @@ class SkiMode {
     this.airTime = 0;
   }
 
+  /** V tunelu te stena pobere nazaj na sredino, namesto da bi padel; na tekmi mreže pred vhodom delajo lijak */
+  _tunnelWalls() {
+    const T = this.world.tunnel, p = this.pos; this.inTunnel = 0; if (!T) return; const dx = p.x - T.x, dz = p.z - T.z, a = dx * T.tx + dz * T.tz; if (Math.abs(a) > 46 || p.y > T.y + 5 - a * T.slope) return; const u = dx * T.nx + dz * T.nz, L = T.half + 1; if (Math.abs(u) > 26) return;
+    let lim = T.hw - 0.75; if (Math.abs(a) > L) { if (!this.live || a > 0) return; lim += Math.max(0, -a - L) * 0.42; if (lim > 14) return; } else this.inTunnel = 1 - Math.max(0, Math.abs(a) - T.half + 3) / 4;
+    if (Math.abs(u) > lim) { const s = Math.sign(u), vn = this.vel.x * T.nx + this.vel.z * T.nz; p.x -= T.nx * (u - s * lim); p.z -= T.nz * (u - s * lim); if (vn * s > 0) { const v = Math.hypot(this.vel.x, this.vel.z), f = (this.vel.x * T.tx + this.vel.z * T.tz) < 0 ? -1 : 1, q = v * (1 - Math.min(0.05, Math.abs(vn) * 0.006)); this.vel.x = T.tx * f * q - T.nx * s * 0.5; this.vel.z = T.tz * f * q - T.nz * s * 0.5; const ya = Math.atan2(this.vel.x, this.vel.z); this.yaw += Math.atan2(Math.sin(ya - this.yaw), Math.cos(ya - this.yaw)) * 0.5; if (Math.abs(vn) > 2) { this.shake = Math.max(this.shake || 0, 0.35); this._puff(p.x + T.nx * s * 0.5, p.y + 0.5, p.z + T.nz * s * 0.5, 10, 1.6, 0.4); } } }
+  }
+
   _collide(ox, oz, speed, inAir = false) {
-    const pos = this.pos;
+    this._tunnelWalls(); const pos = this.pos;
     const obs = this._nearbyObstacles(pos.x, pos.z);
     for (const o of obs) {
       // postaje stojijo na koncu prog: na progi niso ovira
@@ -2390,6 +2398,7 @@ class SkiMode {
     this.camPos.set(C.x - ax * dist * cp, C.y + dist * sp, C.z - az * dist * cp);
     const g = this.gy(this.camPos.x, this.camPos.z) + 1.15;
     if (this.camPos.y < g) this.camPos.y = g;
+    { const T = this.world.tunnel; if (T && this.pos.y < T.y + 5) { const dx = this.camPos.x - T.x, dz = this.camPos.z - T.z, a = dx * T.tx + dz * T.tz, u = dx * T.nx + dz * T.nz, k = 1 - sstep(T.half + 1, T.half + 8, Math.abs(a)); if (k > 0 && Math.abs(u) < 16) { const top = T.y - a * T.slope + 3.7, cu = clamp(u, -3.9, 3.9); if (this.camPos.y > top) this.camPos.y = lerp(this.camPos.y, top, k); this.camPos.x += T.nx * (cu - u) * k; this.camPos.z += T.nz * (cu - u) * k; } } }      // kamera ostane pod stropom tunela
     if (Math.abs(cam.fov - this.camFov) > 0.02) { cam.fov = this.camFov; cam.updateProjectionMatrix(); }
     cam.position.copy(this.camPos);
     if (M < 2 && this.onGround && this.state === "run" && fast > 0.35) { const q = this.time, a = (fast - 0.35) * 0.02; cam.position.x += Math.sin(q * 47) * a * 0.5 * -az; cam.position.z += Math.sin(q * 47) * a * 0.5 * ax; cam.position.y += (Math.sin(q * 61) + Math.sin(q * 38 + 1)) * a * 0.5; }

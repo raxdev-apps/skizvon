@@ -521,6 +521,7 @@ class AlpineAudio {
   _initSki() {
     const c = this.ctx, out = c.createGain(), pan = c.createStereoPanner ? c.createStereoPanner() : null; out.gain.value = 1.35; if (pan) { out.connect(pan); pan.connect(this.sfx); } else out.connect(this.sfx); this.skiPan = pan;
     const B = { grain: this._snowBuffer("grain"), scrape: this._snowBuffer("scrape"), glide: this._snowBuffer("glide") }, L = (buf, type, f, Q) => { const s = c.createBufferSource(), F = c.createBiquadFilter(), g = c.createGain(); s.buffer = B[buf]; s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = Q; g.gain.value = 0; s.connect(F); F.connect(g); g.connect(out); s.start(c.currentTime, Math.random() * 2); return { s, F, g }; };
+    { const D = c.createDelay(0.2), fb = c.createGain(), lp = c.createBiquadFilter(); D.delayTime.value = 0.047; fb.gain.value = 0.52; lp.type = "lowpass"; lp.frequency.value = 2600; this.skiEcho = c.createGain(); this.skiEcho.gain.value = 0; out.connect(this.skiEcho); this.skiEcho.connect(D); D.connect(lp); lp.connect(fb); fb.connect(D); lp.connect(pan || this.sfx); }      // odmev v tunelu
     this.sk = { glide: L("glide", "lowpass", 500, 0.5), hiss: L("grain", "bandpass", 3200, 0.5), carve: L("grain", "bandpass", 2100, 0.8), body: L("scrape", "bandpass", 420, 0.9), skid: L("scrape", "bandpass", 1100, 0.45), ice: L("scrape", "bandpass", 3900, 3.2) };
   }
 
@@ -535,6 +536,7 @@ class AlpineAudio {
     set(K.body, roll * hard * (edge * 0.35 + skid * 0.6) * (0.35 + sp * 0.9), 300 + speed * 9, 0.8 + sp * 0.5);
     set(K.skid, roll * (1 - soft * 0.55) * skid * (0.45 + sp * 1.15), (soft ? 520 : 900) + speed * 16 + ice * 800, 0.85 + sp * 0.4);
     set(K.ice, roll * ice * (edge * 0.45 + skid * 0.7) * (0.3 + sp), 3300 + edge * 900, 0.9 + sp * 0.5);
+    if (this.skiEcho) this.skiEcho.gain.setTargetAtTime((info.skiTunnel || 0) * 0.85, now, 0.06);
     if (this.skiPan) this.skiPan.pan.setTargetAtTime(clamp(-(info.skiTurn || 0) * 0.32, -0.32, 0.32), now, 0.08);
   }
 
@@ -2986,7 +2988,7 @@ function loop(now) {
     skiSpeed: skiing && !ski.cat ? ski.vel.length() : 0,
     skiEdge: skiing ? ski.edge || 0 : 0,
     skiSkid: skiing ? ski.skid || 0 : 0,
-    skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? ski.steerS || 0 : 0,
+    skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? ski.steerS || 0 : 0,
     skiPowder: skiing && (ski.surf === "powder" || !!(ski.cond && ski.cond.fresh)), skiIce: skiing ? ski.icy || 0 : 0,
     onGround: skiing ? ski.onGround && ski.state === "run" : false,
     cat: skiing && ski.cat ? { v: Math.abs(ski.cat.v), load: ski.cat.pit || 0, down: ski.cat.lift < 0.5 } : null,
