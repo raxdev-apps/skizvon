@@ -2155,7 +2155,7 @@ class World3D {
       tx /= tl; tz /= tl;
       for (const s of [1, -1]) {
         const x = pts[i].x - tz * s * (W * 0.5 + 1.5), z = pts[i].z + tx * s * (W * 0.5 + 1.5);
-        if ((this.d.zvonTail || []).some((q) => Math.hypot(q.x - x, q.z - z) < 17)) continue;      // palice drugih prog ne stojijo sredi tekmovalne proge
+        if ((this.d.tails || []).some((q) => Math.hypot(q.x - x, q.z - z) < 17)) continue;      // palice drugih prog ne stojijo sredi tekmovalne proge
         polePos.push({ x, z, y: gy(x, z) });
       }
     }

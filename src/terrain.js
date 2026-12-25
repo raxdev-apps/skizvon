@@ -895,7 +895,7 @@ function loadEmbedded(d, map) {
       k += v;
       trees[i * 3] = c.x + (k % W); trees[i * 3 + 1] = c.z + ((k / W) | 0); trees[i * 3 + 2] = B[o++] / 4;
     }
-    if (d.raceLine) { const keep = []; for (let i = 0; i < n3; i++) { const x = trees[i * 3], z = trees[i * 3 + 1]; let ok = true; for (let q = 0; ok && q < d.raceLine.length; q++) if (Math.hypot(d.raceLine[q].x - x, d.raceLine[q].z - z) < 24) ok = false; for (const q of d.zvonTail || []) if (ok && Math.hypot(q.x - x, q.z - z) < 25) ok = false; if (ok) keep.push(x, z, trees[i * 3 + 2]); } trees = new Float32Array(keep); }
+    if (d.raceLine) { const keep = []; for (let i = 0; i < n3; i++) { const x = trees[i * 3], z = trees[i * 3 + 1]; let ok = true; for (let q = 0; ok && q < d.raceLine.length; q++) if (Math.hypot(d.raceLine[q].x - x, d.raceLine[q].z - z) < 24) ok = false; for (const q of d.tails || []) if (ok && Math.hypot(q.x - x, q.z - z) < 25) ok = false; if (ok) keep.push(x, z, trees[i * 3 + 2]); } trees = new Float32Array(keep); }
     const a = map.area, ab = decodeBytes(a.b);
     areaAt = (x, z) => { const i = Math.round((x - a.x) / a.s), j = Math.round((z - a.z) / a.s); if (i < 0 || j < 0 || i >= a.nx || j >= a.nz) return 0; const q = j * a.nx + i; return (ab[q >> 3] >> (7 - (q & 7))) & 1; };
   }
@@ -2041,7 +2041,7 @@ function gradeRace(d) {
   const RW = (C.race = new Float32Array(C.nx * C.nz));      // 1 = steptana tekmovalna proga (brez valov in robov drugih prog)
   for (const [k, [D, f, o]] of best) { RW[k] = 1 - ss(20, 29, D); const i = Math.min(n - 2, Math.floor(f)), u = f - i, s = f * ds, t = lerp(T[i], T[i + 1], u) + lerp(tilt[i], tilt[i + 1], u) * clamp(o, -24, 24), r0 = lerp(9, 21, ss(8, 70, s)), w = 1 - ss(r0, r0 + lerp(7, 13, ss(8, 70, s)) + Math.abs(t - C.H[k]) * 2.6, D); if (w > 0) C.H[k] += (t - C.H[k]) * w; }
   d.raceT = T;
-  gradeRace.M = {}; d.raceLine = path; d.raceTop = 30; d.summitLake = SUMMIT_LAKE; gradeZvon(d);
+  gradeRace.M = {}; d.raceLine = path; d.raceTop = 30; d.summitLake = SUMMIT_LAKE; gradeZvon(d); gradeKris(d);
 }
 /* ---------- Zvon Race: ista trasa do ravnine nad Plažo, nato mimo Plaže, skozi vsek pri Slani terasi in po Ropotu do zgornje postaje gondole ---------- */
 const ZVON_LINE = [[-316,-1138],[-326,-1105],[-335,-1068],[-345,-1030],[-355,-990],[-367,-955],[-388,-925],[-415,-900],[-447,-874],[-485,-846],[-525,-815],[-565,-785],[-600,-752],[-631,-715],[-652,-672],[-667,-627],[-680,-582],[-697,-542],[-719,-511],[-748,-489],[-780,-472],[-818,-456],[-838,-447]];
@@ -2062,6 +2062,19 @@ function gradeZvon(d) {
   for (let i = 0; i < n; i++) tilt[i] *= ss(14, 60, Math.abs(cum[i] - s0 - sT));
   for (const [k, [D, f, o]] of best) { const i = Math.min(n - 2, Math.floor(f)), u = f - i, s = f * ds - s0, e = ss(0, 50, s); C.race[k] = Math.max(C.race[k], (1 - ss(20, 29, D)) * e); const t = lerp(T[i], T[i + 1], u) + lerp(tilt[i], tilt[i + 1], u) * clamp(o, -24, 24) * e + wall(s, o), w = (1 - ss(20, 33 + Math.abs(t - C.H[k]) * 2.6, D)) * e; if (w > 0) C.H[k] += (t - C.H[k]) * w; }
   let e = n - 1; while (e > 0 && cum[e] > L - 42) e--; d.zvonLine = full.slice(0, e + 1); d.zvonFrom = j0; d.zvonTail = full.slice(j0);
+}
+/* ---------- Druga velika tekma: z Zvoha levo po grebenu, po navoženi polici pod vrhom Krvavca, mimo oddajnika čez rob in v loku na Kriško planino ---------- */
+const KRIS_LINE = [[424,-1548],[415,-1518],[412,-1484,1853],[408,-1448,1844],[400,-1412,1837],[388,-1378,1830.5],[372,-1344,1824.5],[344,-1312,1818.5],[308,-1284,1813.5],[268,-1258,1809],[228,-1232,1804.5],[190,-1203,1800],[158,-1166,1795.5],[136,-1118,1790.5],[122,-1066,1785.5],[104,-1012,1780.5],[76,-962,1775.5],[50,-912,1770.5],[46,-862,1766],[62,-812,1761.5],[80,-764,1757],[94,-718,1752.5],[110,-682,1748],[138,-655,1742],[176,-640,1728],[232,-626,1706],[302,-606,1688],[368,-576,1667],[422,-540,1642],[451,-492,1612],[441,-442,1584],[398,-400,1566],[344,-364,1551],[300,-324,1537],[286,-276,1521],[296,-228,1505],[312,-184,1493],[314,-148,1485.5],[310,-106,1478]];
+function gradeKris(d) {
+  const C = d.core, k0 = RACE_LINE.findIndex((q) => q[0] === 424), full = resamplePath(chaikin([...RACE_LINE.slice(0, k0), ...KRIS_LINE].map(([x, z]) => ({ x, z })), 2), 8), n = full.length, cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(full[i].x - full[i - 1].x, full[i].z - full[i - 1].z));
+  const ss = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, blur = (A, q) => { let X = A.slice(); for (let k = 0; k < q; k++) { const Y = X.slice(); for (let i = 1; i < X.length - 1; i++) Y[i] = (X[i - 1] + 2 * X[i] + X[i + 1]) / 4; X = Y; } return X; };
+  const near = (x, z) => { let b = 1e9, r = 0; full.forEach((p, i) => { const q = Math.hypot(p.x - x, p.z - z); if (q < b) { b = q; r = i; } }); return r; }, j0 = near(424, -1548), s0 = cum[j0], ds = cum[n - 1] / (n - 1), L = cum[n - 1];
+  const nor = full.map((p, i) => { const a = full[Math.max(0, i - 2)], b = full[Math.min(n - 1, i + 2)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.z - a.z) / l, -(b.x - a.x) / l]; }), T = full.map((p) => coreH(C, p.x, p.z)), K = KRIS_LINE.filter((q) => q.length > 2).map(([x, z, y]) => [near(x, z), y]); { const a = near(415, -1518); K.unshift([a, T[a]]); }
+  for (let k = 1; k < K.length; k++) for (let i = K[k - 1][0]; i <= K[k][0]; i++) T[i] = lerp(K[k - 1][1], K[k][1], (i - K[k - 1][0]) / (K[k][0] - K[k - 1][0] || 1)); const B = blur(T, 14); for (let i = 0; i < n; i++) T[i] = lerp(T[i], B[i], ss(20, 90, cum[i] - s0));
+  const tilt = blur(full.map((p, i) => clamp((coreH(C, p.x + nor[i][0] * 16, p.z + nor[i][1] * 16) - coreH(C, p.x - nor[i][0] * 16, p.z - nor[i][1] * 16)) / 32 * 0.5, -0.12, 0.12)), 20), best = new Map(), R = 84, R0 = 17;
+  for (let i = j0; i < n - 1; i++) { const p = full[i], q = full[i + 1], ex = q.x - p.x, ez = q.z - p.z, l2 = ex * ex + ez * ez || 1; for (let b = Math.max(0, Math.ceil((Math.min(p.z, q.z) - R - C.z0) / C.s)); b <= Math.min(C.nz - 1, (Math.max(p.z, q.z) + R - C.z0) / C.s); b++) for (let a = Math.max(0, Math.ceil((Math.min(p.x, q.x) - R - C.x0) / C.s)); a <= Math.min(C.nx - 1, (Math.max(p.x, q.x) + R - C.x0) / C.s); a++) { const x = C.x0 + a * C.s, z = C.z0 + b * C.s, u = clamp(((x - p.x) * ex + (z - p.z) * ez) / l2, 0, 1), D = Math.hypot(x - p.x - ex * u, z - p.z - ez * u), k = b * C.nx + a, o = best.get(k); if (D < R && (!o || D < o[0])) best.set(k, [D, i + u, (x - p.x - ex * u) * lerp(nor[i][0], nor[i + 1][0], u) + (z - p.z - ez * u) * lerp(nor[i][1], nor[i + 1][1], u)]); } }
+  for (const [k, [D, f, o]] of best) { const i = Math.min(n - 2, Math.floor(f)), u = f - i, s = f * ds - s0, e = ss(0, 50, s), old = C.race[k] * ss(40, 110, s); C.race[k] = Math.max(C.race[k], (1 - ss(R0, 25, D)) * e); const t = lerp(T[i], T[i + 1], u) + lerp(tilt[i], tilt[i + 1], u) * clamp(o, -22, 22) * e, w = (1 - ss(R0, R0 + 12 + Math.abs(t - C.H[k]) * 2.2, D)) * e * (1 - old); if (w > 0) C.H[k] += (t - C.H[k]) * w; }
+  let e = n - 1; while (e > 0 && cum[e] > L - 42) e--; d.krisLine = full.slice(0, e + 1); d.krisTail = full.slice(j0); d.tails = [...d.zvonTail, ...d.krisTail];
 }
 gradeRace.M = {};
 

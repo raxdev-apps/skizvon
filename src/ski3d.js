@@ -772,7 +772,7 @@ class SkiRush {
     this.discs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.27, 0.27, 0.03, 20).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), 150);      // tabla v barvi proge
     for (const m of [this.poles, this.lumps, this.discs]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
     this.sites = []; const seen = [];      // koli na 24 m, izmenično ob obeh robovih
-    for (const p of sk.surface.list) { if (p.length < 100) continue; let s = 1; for (let a = 8; a < p.length - 6; a += 12) { s = -s; const q = SkiRush.at(p, a), h = p.width * 0.5 + 0.8, x = q.x + q.nx * h * s, z = q.z + q.nz * h * s, i = sk.surface.query(x, z, {}); if ((i && i.p !== p && i.rel < 1)) continue; if (seen.some((o) => (o[0] - x) ** 2 + (o[1] - z) ** 2 < 36) || (sk.d.core && plzK(x, z) < 1.3)) continue; seen.push([x, z]); this.sites.push({ x, z, r: hash2(x | 0, z | 0), ya: Math.atan2(q.nz, -q.nx), c: { green: 0x1f9d57, blue: 0x1f62e0, red: 0xd3222e, black: 0x14181f }[p.diff] || 0xe8821e }); } }
+    for (const p of sk.surface.list) { if (p.length < 100) continue; let s = 1; for (let a = 8; a < p.length - 6; a += 12) { s = -s; const q = SkiRush.at(p, a), h = p.width * 0.5 + 0.8, x = q.x + q.nx * h * s, z = q.z + q.nz * h * s, i = sk.surface.query(x, z, {}); if (raceW(sk.d.core, x, z) > 0.9 || (i && i.p !== p && i.rel < 1)) continue; if (seen.some((o) => (o[0] - x) ** 2 + (o[1] - z) ** 2 < 36) || (sk.d.core && plzK(x, z) < 1.3)) continue; seen.push([x, z]); this.sites.push({ x, z, r: hash2(x | 0, z | 0), ya: Math.atan2(q.nz, -q.nx), c: { green: 0x1f9d57, blue: 0x1f62e0, red: 0xd3222e, black: 0x14181f }[p.diff] || 0xe8821e }); } }
   }
 
   static at(p, a) { let i = 1; while (i < p.cum.length - 1 && p.cum[i] < a) i++; const u = p.points[i - 1], v = p.points[i], l = p.cum[i] - p.cum[i - 1] || 1, k = (a - p.cum[i - 1]) / l, tx = (v.x - u.x) / l, tz = (v.z - u.z) / l; return { x: u.x + (v.x - u.x) * k, z: u.z + (v.z - u.z) * k, nx: -tz, nz: tx }; }
@@ -1092,6 +1092,7 @@ class SkiMode {
     for (const p of w.d.pistes || []) if (!have.has(p.name) && p.diff !== "freeride") all.set(p.id, this._runRec(p.id));
     if (w.d.raceLine) { const P = [], c = [0]; for (const q of w.d.raceLine) { if (P.length) c.push(c[c.length - 1] + Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z)); P.push(q); } all.set("summit-road", { id: "summit-road", data: { name: "Zvoh" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
     if (w.d.zvonTail) { const P = w.d.zvonTail, c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)); all.set("zvon-road", { id: "zvon-road", data: { name: "Zvon Race" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
+    if (w.d.krisTail) { const P = w.d.krisTail, c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)); all.set("kris-road", { id: "kris-road", data: { name: "Kriška Race" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 34, quality: 1, race: true }); }
     this.surface = new SkiSurface(w.d, all);
     this._coarseGy = w.gy;
     this.gy = w.gy = (x, z) => this.surface.height(x, z);
