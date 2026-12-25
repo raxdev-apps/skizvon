@@ -9,7 +9,7 @@ const LIVE = [
   { id: "sl", no: 4, pf: [83,137,187,233,277,317,367,398,444,489,527,561,603,723,768,808,845,881,930], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 33, col: "#1f9d57" },
   { id: "noc", no: 5, pf: [77,124,170,233,272,306,338,386,474,528,584,619,659,731,788,830,867,915,956], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 40, col: "#8b46d6" },
   { id: "zvon", no: 6, lb: "★", pf: [69,114,156,195,235,300,349,399,446,490,532,575,620,675,739,808,858,902,955], kind: "downhill", from: "Zvoh", long: true, top: true, line: "zvonLine", set: "sun", hour: 11.5, step: 84, half: 5.8, amp: 10, w: 44, gold: 103, col: "#14283f", title: "ZVON RACE", fans: [-470, -350, -2000, 2000] },
-  { id: "kris", no: 7, lb: "★", pf: [73,117,158,200,241,289,337,393,448,507,571,635,691,735,777,816,877,920,966], kind: "downhill", from: "Zvoh", long: true, top: true, line: "krisLine", set: "sun", hour: 11.5, step: 82, half: 5.8, amp: 8, w: 36, gold: 99, col: "#c2185b", title: "KRIŠKA RACE", fans: [-2000, 2000, -735, -640] }
+  { id: "kris", no: 7, lb: "★", pf: [73,118,162,204,249,296,345,405,460,521,576,625,672,712,757,794,868,917,961], kind: "downhill", from: "Zvoh", long: true, top: true, line: "krisLine", set: "sun", hour: 11.5, step: 82, half: 5.8, amp: 8, w: 36, gold: 97, col: "#c2185b", title: "KRIŠKA RACE", fans: [-2000, 2000, -735, -640] }
 ];
 const LIVE_MED = { gold: 1, silver: 1.06, bronze: 1.16 };
 
