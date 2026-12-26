@@ -22,7 +22,7 @@ const __ski3d = (() => {
 
 
 const { hM, coreW, coreSmooth, grad, surfaceAt, rockiness, inside, planLiftLine } = __terrain;
-const { SKI_FX, PLZ, plzK, plzAt, CLINIC } = __world3d;
+const { SKI_FX, PLZ, plzK, plzAt, CLINIC, reliefAt, RELIEF_GLSL, reliefU } = __world3d;
 const { SKI, TRICKS, LIFT_TYPES, DIFFICULTIES, WEATHER, GAME, t, fmtMoney, fmtRaceTime, getLanguage } = __data;
 
 /* =====================================================================
@@ -189,8 +189,8 @@ class SkiSurface {
     const C = this.d.core;
     if (C) {
       const w = coreW(C, x, z);
-      if (w >= 1) return coreSmooth(C, x, z);
-      if (w > 0) { const f = this._far(x, z); return f + (coreSmooth(C, x, z) - f) * w; }
+      if (w >= 1) return coreSmooth(C, x, z) + reliefAt(C, x, z);
+      if (w > 0) { const f = this._far(x, z); return f + (coreSmooth(C, x, z) + reliefAt(C, x, z) - f) * w; }
     }
     return this._far(x, z);
   }
@@ -221,7 +221,7 @@ class SkiSurface {
   }
 
   _micro(x, z, info) {
-    const off = 0.34 * vnoise(x / 15, z / 15) + 0.15 * vnoise(x / 6.5 + 9, z / 6.5);
+    const off = (0.34 * vnoise(x / 15, z / 15) + 0.15 * vnoise(x / 6.5 + 9, z / 6.5)) * (this.d.core && this.d.core.R ? 0.35 : 1);      // s pravim lidarjem umetnih valov skoraj ne rabimo
     if (!info) return off;
     if (info.p.mounds || info.p.field) return this._micro0(info, off) + this.pile(info);
     return this._micro0(info, off);
@@ -293,7 +293,7 @@ class SnowPatch {
     mat.defines = { ...(mat.defines || {}), TRK_D: "0.5" };
     if (fine) mat.defines.FINE = 1;
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U, fine ? this.fineU : { uCutF: this.uCutF });
+      Object.assign(sh.uniforms, U, fine ? this.fineU : { uCutF: this.uCutF }); reliefU(sh);
       if (fine) sh.vertexShader = `varying vec4 vG; varying vec3 vW; uniform sampler2D uFH, uFG, uTrk; uniform vec4 uFO; uniform float uFS, uTrkL;
         vec4 triS(sampler2D t, vec2 p){ vec2 q = (p - uFO.xy) / uFO.z, i = floor(q), f = q - i; ivec2 a = ivec2(clamp(i, vec2(0.0), vec2(uFO.w - 2.0)));
           vec4 A = texelFetch(t, a, 0), B = texelFetch(t, a + ivec2(1, 0), 0), C = texelFetch(t, a + ivec2(0, 1), 0), D = texelFetch(t, a + ivec2(1, 1), 0);
@@ -311,7 +311,7 @@ class SnowPatch {
           float dig = (tr.g * (1.0 - tr.r) * 0.42 - tr.r) * TRK_D * eg.x * eg.y * smoothstep(0.025, 0.11, tr.r);
           vec3 transformed = vec3(position.x, fh.x + dig, position.z); vW = vec3(wp.x, transformed.y, wp.y);`);
       else sh.vertexShader = "attribute vec4 aG;\nvarying vec4 vG;\nvarying vec3 vW;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vG = aG; vW = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = `float gx, catR; vec4 catM; uniform vec4 uCatO; uniform sampler2D uCatT; uniform vec3 uSki; uniform vec4 uCond; uniform sampler2D uTrk; uniform float uTrkL, uTrkE; uniform sampler2D uGr, uUs; uniform vec3 uSunV; uniform vec3 uSunC;
+      sh.fragmentShader = RELIEF_GLSL + `vec3 relN; float relK; float gx, catR; vec4 catM; uniform vec4 uCatO; uniform sampler2D uCatT; uniform vec3 uSki; uniform vec4 uCond; uniform sampler2D uTrk; uniform float uTrkL, uTrkE; uniform sampler2D uGr, uUs; uniform vec3 uSunV; uniform vec3 uSunC;
         varying vec4 vG; varying vec3 vW;
         #ifndef FINE
         uniform vec4 uCutF;
@@ -336,7 +336,7 @@ class SnowPatch {
           gA = texture2D(uGr, vW.xz * 0.61); gB = texture2D(uGr, vW.xz * 0.083 + 0.37); vec4 gC = texture2D(uGr, vW.xz * 0.0091 + 0.11);
           float onP = gx * (1.0 - vG.w), fr = max(uCond.z, 0.0);
           vec3 snowC = mix(vec3(0.775, 0.83, 0.915), vec3(0.895, 0.92, 0.955), clamp(gC.b * 0.55 + gB.b * 0.35 + gA.b * 0.1, 0.0, 1.0));
-          baseC *= 0.93;
+          baseC *= 0.93; relN = reliefN(vW.xz, vec3(0.0, 1.0, 0.0)); relK = (1.0 - 0.75 * gx) * uRel;
           baseC = mix(baseC, snowC, sNear * 0.95 * (1.0 - vG.w));
           float nearK = 1.0 - smoothstep(30.0, 120.0, sDist);
           // sledi drugih smučarjev: na urejeni progi zareze robnikov, v novem snegu skoraj nič
@@ -359,9 +359,11 @@ class SnowPatch {
           baseC = mix(baseC, baseC * vec3(1.05, 1.045, 1.03), uCond.z);
           if (catR > 0.01) { float lum = skN(vW.xz * 0.75) * 0.55 + skN(vW.xz * 2.3 + 4.0) * 0.45; baseC *= 1.0 - catR * (0.1 + 0.3 * smoothstep(0.35, 0.75, lum)); }
           baseC += catM.g * 0.1;
+          baseC *= mix(vec3(1.0), reliefTone(vW.xz, relN, uSunV, 1.0) * mix(vec3(1.0), vec3(0.76, 0.82, 0.92), clamp(relCav, 0.0, 1.0)), relK);
           diffuseColor.rgb = baseC;`)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n          roughnessFactor = mix(roughnessFactor, 0.12, iceK * 0.92); roughnessFactor = mix(roughnessFactor, 0.55, uCond.y * 0.7); roughnessFactor = mix(roughnessFactor, 0.5, trk.b * 0.7 + usK * uS.a * 0.25);")
         .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace(/\? getShadow\( directionalShadowMap\[ i \],([^;]*)\) : 1\.0;/, "? mix( 1.0, getShadow( directionalShadowMap[ i ],$1), skFade( vDirectionalShadowCoord[ i ], dot( normalize( vNormal ), directLight.direction ) ) ) : 1.0;"))
+        .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n if (relK > 0.01) { normal = normalize(mix(normal, (viewMatrix * vec4(relN, 0.0)).xyz, 0.7 * relK)); nonPerturbedNormal = normal;\n#ifdef USE_NORMALMAP_TANGENTSPACE\n tbn[2] = normal;\n#endif\n }")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
           {
             float nk = 1.0 - smoothstep(7.0, 34.0, sDist), wet = 1.0 - 0.6 * uCond.y, sm = 1.0 - 0.8 * trk.b;
@@ -402,7 +404,7 @@ class SnowPatch {
           #include <dithering_fragment>`);
     };
     if (fine) mat.defines.FINE_H = this.fineHalf.toFixed(3);
-    mat.customProgramCacheKey = () => "ski-patch-v6" + (fine ? "f" : "");
+    mat.customProgramCacheKey = () => "ski-patch-v7" + (fine ? "f" : "");
     return mat;
   }
 
@@ -1093,7 +1095,7 @@ class SkiMode {
     if (w.d.raceLine) { const P = [], c = [0]; for (const q of w.d.raceLine) { if (P.length) c.push(c[c.length - 1] + Math.hypot(q.x - P[P.length - 1].x, q.z - P[P.length - 1].z)); P.push(q); } all.set("summit-road", { id: "summit-road", data: { name: "Zvoh" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
     if (w.d.zvonTail) { const P = w.d.zvonTail, c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)); all.set("zvon-road", { id: "zvon-road", data: { name: "Zvon Race" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 42, quality: 1, race: true }); }
     if (w.d.krisTail) { const P = w.d.krisTail, c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z)); all.set("kris-road", { id: "kris-road", data: { name: "Kriška Race" }, diff: "red", points: P, cum: c, length: c[c.length - 1], width: 34, quality: 1, race: true }); }
-    this.surface = new SkiSurface(w.d, all);
+    if (w.reliefReady) w.reliefReady(); this.surface = new SkiSurface(w.d, all);
     this._coarseGy = w.gy;
     this.gy = w.gy = (x, z) => this.surface.height(x, z);
     this._terrainShadow = w.terrainMesh ? w.terrainMesh.castShadow : false;

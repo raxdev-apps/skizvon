@@ -1234,10 +1234,11 @@ class World3D {
     this.camera.updateProjectionMatrix();
     if (this.controls) this.controls.maxDistance = d.sizeM * 1.15;
     this.resetCamera();
-    report(1, "loader.ready");
+    report(1, "loader.ready"); setTimeout(() => this._loadRelief(d), 400);
   }
 
   _clearWorld() {
+    this._dropRelief();
     for (const id of [...((this.sites && this.sites.keys()) || [])]) this.endConstruction(id);
     this._sp = null; this._netMat = null; this._confetti = [];
     for (const id of [...this.lifts.keys()]) this.removeLift(id);
@@ -1333,19 +1334,19 @@ class World3D {
     };
     const U = this.terrainUniforms;
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, U, { uCut: SKI_FX.rect }); matU(shader);
+      Object.assign(shader.uniforms, U, { uCut: SKI_FX.rect }); matU(shader); reliefU(shader);
       shader.vertexShader = "varying vec3 vGlitterPos; varying vec3 vGn;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vGn = normal;").replace(
         "#include <worldpos_vertex>",
         "#include <worldpos_vertex>\n  vGlitterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;"
       );
-      shader.fragmentShader = MAT_GLSL + `
-        uniform vec3 uSunDirView; uniform vec3 uSunCol; uniform float uGlitter; uniform vec4 uCut;
+      shader.fragmentShader = MAT_GLSL + RELIEF_GLSL + `
+        uniform vec3 uSunDirView; uniform vec3 uSunCol; uniform float uGlitter; uniform vec4 uCut; vec3 relN;
         varying vec3 vGlitterPos; varying vec3 vGn;
         float glitterHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
         float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(glitterHash(i), glitterHash(i+vec2(1,0)), f.x), mix(glitterHash(i+vec2(0,1)), glitterHash(i+vec2(1,1)), f.x), f.y); }
       ` + shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
         {
-          float dist = length(vViewPosition), st = 1.0 - normalize(vGn).y;
+          relN = reliefN(vGlitterPos.xz, normalize(vGn)); float dist = length(vViewPosition), st = 1.0 - relN.y;
           float painted = smoothstep(0.0, 0.035, diffuseColor.r - diffuseColor.b);          // skala je naslikana toplo, sneg in gozd hladno
           vec2 q = vGlitterPos.xz; float y = vGlitterPos.y;
           float a1 = gn(q / 14.0), a2 = gn(q / 4.3 + 7.0), a3 = gn(q / 1.3 + 3.0);
@@ -1353,11 +1354,13 @@ class World3D {
           float bed = gn(vec2(y / 3.1 + a1 * 2.4, (q.x + q.y) / 60.0)), crack = gn(vec2((q.x - q.y) / 2.6, y / 9.0));
           float ledge = smoothstep(0.52, 0.66, bed * 0.55 + a2 * 0.3 + a3 * 0.2 + (0.34 - st) * 1.1);
           vec3 rockC = mix(vec3(0.17, 0.175, 0.18), vec3(0.42, 0.41, 0.385), bed * 0.5 + a2 * 0.35 + a3 * 0.2) * (0.72 + 0.4 * crack);
-          if (m > 0.01) { vec3 an = abs(normalize(vGn)); vec2 rq = vec2(an.x > an.z ? q.y : q.x, -y); vec3 r1 = texture(uMc, vec3(rq / 11.0, 8.0)).rgb, r2 = texture(uMc, vec3(rq / 2.9 + 0.3, 8.0)).rgb; float rk = pow(dot(r1, vec3(0.333)), 2.2) * 2.5, rs = pow(dot(r2, vec3(0.333)), 2.2) * 2.5; rockC *= mix(1.0, rk, 0.85) * mix(1.0, rs, 1.0 - smoothstep(60.0, 420.0, dist)); }
+          if (m > 0.01) { vec3 an = abs(relN); vec2 rq = vec2(an.x > an.z ? q.y : q.x, -y); vec3 r1 = texture(uMc, vec3(rq / 11.0, 8.0)).rgb, r2 = texture(uMc, vec3(rq / 2.9 + 0.3, 8.0)).rgb; float rk = pow(dot(r1, vec3(0.333)), 2.2) * 2.5, rs = pow(dot(r2, vec3(0.333)), 2.2) * 2.5; rockC *= mix(1.0, rk, 0.85) * mix(1.0, rs, 1.0 - smoothstep(60.0, 420.0, dist)); }
           vec3 snowC = vec3(0.8, 0.86, 0.95);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockC, snowC, ledge), clamp(m * 1.15, 0.0, 1.0));
           diffuseColor.rgb *= 1.0 + (a2 * 0.6 + a3 * 0.4 - 0.5) * 0.05 * (1.0 - smoothstep(60.0, 500.0, dist));
-        }`).replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + SKI_CUT("vGlitterPos")).replace(
+          diffuseColor.rgb *= reliefTone(vGlitterPos.xz, relN, uSunDirView, 1.0);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.74, 0.80, 0.90), clamp(relCav, 0.0, 1.0)) * (1.0 + 0.06 * clamp(-relCav, 0.0, 1.0));
+        }`).replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n if (uRel > 0.01) { normal = normalize((viewMatrix * vec4(relN, 0.0)).xyz); nonPerturbedNormal = normal;\n#ifdef USE_NORMALMAP_TANGENTSPACE\n tbn[2] = normal;\n#endif\n }").replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n" + SKI_CUT("vGlitterPos")).replace(
         "#include <dithering_fragment>",
         `
         {
@@ -3735,6 +3738,7 @@ class World3D {
       if (this.cloudU) { const c = this.cloudU; c.uFog.value.set(0xb58a78); c.uLight.value.set(0xe8b08a); c.uShade.value.set(0x5d5f86); }
     }
 
+    if (this._relOn && RELIEF.on.value < 1) RELIEF.on.value = clamp((performance.now() - this._relT) / 900, 0, 1);
     // sence sledijo pogledu
     const target = this.controls ? this.controls.target : _v2.set(0, 0, 0);
     const camDist = this.camera.position.distanceTo(target);
@@ -4443,6 +4447,6 @@ class FallbackControls {
 
 /* @WORLD_BUILD@ */
 
-return { QUALITY, resolveQuality, World3D, SKI_FX, PLZ, plzK, plzAt, CLINIC };
+return { RELIEF_GLSL, reliefU, reliefAt, QUALITY, resolveQuality, World3D, SKI_FX, PLZ, plzK, plzAt, CLINIC };
 })();
 

@@ -880,7 +880,7 @@ function loadEmbedded(d, map) {
       d.heights[j * N + i] = lerp(lerp(src[k], src[k + 1], tx), lerp(src[k + n], src[k + n + 1], tx), ty);
     }
   }
-  d.source = "real";
+  d.source = "real"; if (map.core) d.dem10 = { H: src, n };
   let trees = null, areaAt = null;
   if (map.core) {
     const c = map.core;
@@ -2042,6 +2042,9 @@ function gradeRace(d) {
   for (const [k, [D, f, o]] of best) { RW[k] = 1 - ss(20, 29, D); const i = Math.min(n - 2, Math.floor(f)), u = f - i, s = f * ds, t = lerp(T[i], T[i + 1], u) + lerp(tilt[i], tilt[i + 1], u) * clamp(o, -24, 24), r0 = lerp(9, 21, ss(8, 70, s)), w = 1 - ss(r0, r0 + lerp(7, 13, ss(8, 70, s)) + Math.abs(t - C.H[k]) * 2.6, D); if (w > 0) C.H[k] += (t - C.H[k]) * w; }
   d.raceT = T;
   gradeRace.M = {}; d.raceLine = path; d.raceTop = 30; d.summitLake = SUMMIT_LAKE; gradeZvon(d); gradeKris(d);
+  // rob nasipa se mehko izteče v naravno pobočje (steptana proga ostane nedotaknjena)
+  { const nx = C.nx, D = new Float32Array(C.H.length), Q = []; for (let k = 0; k < D.length; k++) D[k] = C.H[k] - H0[k]; const near = new Uint8Array(D.length); for (let k = 0; k < D.length; k++) if (Math.abs(D[k]) > 0.05) { const i = k % nx, j = (k / nx) | 0; for (let b = Math.max(2, j - 6); b <= Math.min(C.nz - 3, j + 6); b++) for (let a = Math.max(2, i - 6); a <= Math.min(nx - 3, i + 6); a++) near[b * nx + a] = 1; }
+    for (let k = 0; k < D.length; k++) if (near[k] && C.race[k] < 0.02) Q.push(k); for (let r = 0; r < 14; r++) for (const k of r % 2 ? Q : Q.slice().reverse()) D[k] = (D[k] * 2 + D[k - 1] + D[k + 1] + D[k - nx] + D[k + nx]) / 6; for (const k of Q) C.H[k] = H0[k] + D[k]; }
 }
 /* ---------- Zvon Race: ista trasa do ravnine nad Plažo, nato mimo Plaže, skozi vsek pri Slani terasi in po Ropotu do zgornje postaje gondole ---------- */
 const ZVON_LINE = [[-316,-1138],[-326,-1105],[-335,-1068],[-345,-1030],[-355,-990],[-367,-955],[-388,-925],[-415,-900],[-447,-874],[-485,-846],[-525,-815],[-565,-785],[-600,-752],[-631,-715],[-652,-672],[-667,-627],[-680,-582],[-697,-542],[-719,-511],[-748,-489],[-780,-472],[-818,-456],[-838,-447]];
