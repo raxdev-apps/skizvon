@@ -22,12 +22,12 @@ function skiPause() {
   const tg = (k, on, l) => `<button class="pz-t" data-p="${k}" role="switch" aria-checked="${on}"><span>${esc(l)}</span><i></i></button>`;
   el.innerHTML = `<div class="pz-c"><div class="pz-h"><h2>${esc(pu("pause"))}</h2>${race ? `<p>${live ? `${esc(lv(ski.live.C.id))}, ` : ""}${liveT(r.t + ski.penalty)}, ${esc(pu("gates").toLowerCase())} ${r.passed}/${ski.course.gates.length}</p>` : ""}</div>
     <button class="pz-b go" data-p="go">${esc(pu("resume"))}</button>${solo ? `<button class="pz-b" data-p="again">${esc(pu("again"))}</button>` : ""}
-    ${live ? ctlPick() : ""}<div class="pz-s">${tg("assist", SkiMode.assist, pu("assist"))}${tg("sound", S.settings.sound, pu("sound"))}</div>
+    ${live ? ctlPick() : ""}<div class="pz-s">${tg("assist", SkiMode.assist, pu("assist"))}${tg("sound", S.settings.sound, pu("sound"))}<button class="pz-t" data-p="snd"><span>${esc(sn("t"))}: test</span>${SND_I}</button></div>
     <button class="pz-b end" data-p="end">${esc(pu(race ? "quitR" : "quitF"))}</button></div>`;
   document.body.appendChild(el); document.body.classList.add("ski-paused"); const shut = () => { pauseEl = null; el.remove(); document.body.classList.remove("ski-paused"); document.removeEventListener("keydown", key, true); };
   el._resume = () => { shut(); const cd = $("liveCd"); if (!live || !cd || ski.live.cd > 0) { ski.paused = false; return; } let n = 3; const tick = () => { if (pauseEl || !ski.active) return; if (n) { cd.textContent = String(n--); cd.className = "live-cd"; void cd.offsetWidth; cd.className = "live-cd on"; audio.play("tap"); setTimeout(tick, 520); } else { cd.className = "live-cd"; ski.paused = false; } }; tick(); };
   const key = (e) => { if (e.code === "Escape") { e.preventDefault(); e.stopPropagation(); el._resume(); } }; document.addEventListener("keydown", key, true);
-  el.addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b) return; audio.play("click"); const p = b.dataset.p; if (p === "go") el._resume(); else if (p === "again") { shut(); ski.paused = false; liveStart(liveRun); } else if (p === "end") { shut(); ski.paused = false; ski.stop(); }
+  el.addEventListener("click", (e) => { const b = e.target.closest("[data-p]"); if (!b) return; audio.play("click"); const p = b.dataset.p; if (p === "go") el._resume(); else if (p === "again") { shut(); ski.paused = false; liveStart(liveRun); } else if (p === "snd") soundTest(); else if (p === "end") { shut(); ski.paused = false; ski.stop(); }
     else { const on = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", on); if (p === "assist") S.settings.assist = SkiMode.assist = on; else { S.settings.sound = on; audio.setEnabled(on); } saveSettings(); } });
   el.querySelector(".go").focus({ preventScroll: true }); audio.play("open"); return true;
 }

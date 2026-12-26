@@ -28,7 +28,8 @@ function dayRace(d, r, o, m, dusk) {
     D.p[i] = Math.min(p, n); if (p >= n) { D.ok[i] = 1; money += DAY_PAY[i]; out.push([dy("d_" + k, { n }), DAY_PAY[i]]); } });
   if (out.length && D.ok.every(Boolean)) { money += DAY_ALL; out.push([dy("allD"), DAY_ALL]); } return { money, out };
 }
-const dayPill = (d) => { const D = dayState(d), n = D.ok.reduce((a, b) => a + b, 0); return `<button class="dyp${n === 3 ? " ok" : ""}" data-l="day"><b>${n}/3</b>${esc(dy("day"))}</button>`; };
+const dayPill = (d) => sndPill() + dayPill0(d);
+const dayPill0 = (d) => { const D = dayState(d), n = D.ok.reduce((a, b) => a + b, 0); return `<button class="dyp${n === 3 ? " ok" : ""}" data-l="day"><b>${n}/3</b>${esc(dy("day"))}</button>`; };
 function dayModal() {
   const d = liveData(), D = dayState(d), G = dayGoals(), t = new Date(), h = Math.max(1, Math.ceil((new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1) - t) / 36e5));
   openModal(`<h2>${esc(dy("day"))}</h2><p>${esc(dy("dayH"))}</p><ul class="dyl">${G.map(([k, n], i) => `<li class="${D.ok[i] ? "ok" : ""}"><div><span>${esc(dy("d_" + k, { n }))}</span><b>+${fmtMoney(DAY_PAY[i])}</b></div><i style="--p:${Math.round(100 * D.p[i] / n)}%"></i><small>${D.ok[i] ? esc(dy("ok")) : `${fmtNumber(D.p[i])} / ${fmtNumber(n)}`}</small></li>`).join("")}<li class="sum ${D.ok.every(Boolean) ? "ok" : ""}"><div><span>${esc(dy("all"))}</span><b>+${fmtMoney(DAY_ALL)}</b></div></li></ul><p class="dyn">${esc(dy("left", { n: h }))}</p><div class="modal-actions"><button class="btn btn-gold" data-act="close">${esc(dy("close"))}</button></div>`, {}, { cls: "guns dy", glow: false });

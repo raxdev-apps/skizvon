@@ -1852,3 +1852,6 @@ body:has(.live-res) .ski-tuck, body:has(.live-res) .ski-rail, body:has(.live-res
 
 /* prosto smučanje v živo */
 .ski-map.nw .mm0, .ski-map.nw .ml { display: none; } .mmode.lv3 { grid-template-columns: repeat(4, 1fr); } .nwc { margin-left: auto; font: 600 30px/1 var(--f-display); font-variant-numeric: tabular-nums; } .ski-map.nw .mrec { font-size: 14px; color: var(--c-ink-2); } @media (max-width: 420px) { .mmode.lv3 button { font-size: 17px; padding: 0 2px; } }
+
+/* zvok */
+.dyw { display: flex; gap: 8px; align-items: center; } .snp svg { width: 26px; height: 26px; } .snp.no { background: #c51f2b; color: #fff; } .snm { z-index: 400; } .snm .modal-card { max-width: 420px; } .snm h2 { margin: 0 0 8px; } .snb { height: 14px; border-radius: 7px; background: rgba(120,140,170,.28); overflow: hidden; margin: 14px 0; } .snb i { display: block; height: 100%; width: 0; background: #1f9d55; } .sna { display: flex; gap: 10px; } .sna .btn { flex: 1; min-height: 54px; } .snr { font-size: 14px; } .pz-t svg { width: 28px; height: 28px; }

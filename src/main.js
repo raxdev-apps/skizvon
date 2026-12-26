@@ -373,6 +373,7 @@ class AlpineAudio {
     if (this.ctx) { this.resume(); return; }
     const AC = typeof window !== "undefined" ? window.AudioContext || window.webkitAudioContext : null;
     if (!AC) return;
+    this.session();      // pred zagonom, sicer iPhone zvok igre veže na stikalo za tiho zvonjenje
     let ctx;
     try { ctx = new AC(); } catch (e) { return; }
     this.ctx = ctx;
@@ -382,7 +383,8 @@ class AlpineAudio {
     comp.threshold.value = -16;
     comp.ratio.value = 3;
     this.master.connect(comp);
-    comp.connect(ctx.destination);
+    this.comp = comp; this.probe = ctx.createAnalyser(); this.probe.fftSize = 2048; comp.connect(this.probe);
+    this.route = "ctx"; comp.connect(ctx.destination); if (this.wantRoute === "el") this.setRoute("el");
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this._impulse(3.4, 2.6);
     const rev = ctx.createGain();
@@ -419,10 +421,36 @@ class AlpineAudio {
     const c = this.ctx; if (c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => {});      // iPhone pozna še stanje "interrupted" (klic, zaklenjen zaslon)
   }
 
+  session() { try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) { /* */ } }
+
+  /** Pot do zvočnika: neposredno ali prek predvajalnika strani (nekateri telefoni spustijo ven samo to) */
+  setRoute(r) {
+    const c = this.ctx; this.wantRoute = r; if (!c || r === this.route) return; if (r === "el" && !c.createMediaStreamDestination) return;
+    try { this.comp.disconnect(); } catch (e) { /* */ } this.comp.connect(this.probe); if (this._out) { this._out.pause(); this._out.srcObject = null; this._out = null; }
+    if (r === "el") { const d = c.createMediaStreamDestination(), a = (this._out = new Audio()); this.comp.connect(d); a.setAttribute("playsinline", ""); a.srcObject = d.stream; a.play().catch(() => {}); } else this.comp.connect(c.destination);
+    this.route = r;
+  }
+
+  /** Nov predvajalnik, kadar je stari obstal */
+  rebuild() {
+    const o = this.ctx, r = this.route; if (this._timer) clearInterval(this._timer); if (this._out) { this._out.pause(); this._out = null; }
+    for (const k of ["gunN", "crowdG", "crowdF", "crowdP", "sk", "air", "_sndP", "ctx", "dry", "_hT"]) this[k] = null; this.wantRoute = r || this.wantRoute; try { if (o) o.close().catch(() => {}); } catch (e) { /* */ } this.init(); this.resume();
+  }
+
+  /** Stanje: ali ura predvajalnika teče in kako glasen je izhod */
+  health() {
+    const c = this.ctx, n = performance.now(); let db = -99; if (c && this.probe) { const d = (this._pd = this._pd || new Uint8Array(2048)); this.probe.getByteTimeDomainData(d); let s = 0; for (const x of d) s += (x - 128) ** 2; db = 20 * Math.log10(Math.sqrt(s / d.length) / 128 + 1e-5); }
+    if (c && (!this._hT || n - this._hT[0] > 400)) { this._mv = this._hT ? c.currentTime > this._hT[1] : c.state === "running"; this._hT = [n, c.currentTime]; }
+    const u = navigator.userAgent, dev = (/iP(hone|ad)[^)]*OS (\d+[_\d]*)/.exec(u) || /Android [\d.]+/.exec(u) || /Windows|Mac OS X|Linux/.exec(u) || ["?"])[0].replace(/ CPU.*OS /, " "), br = (/(CriOS|FxiOS|EdgA?|SamsungBrowser|Firefox|Chrome|Version)\/[\d]+/.exec(u) || [""])[0];
+    return { state: c ? c.state : "brez", moves: !!(c && c.state === "running" && this._mv !== false), db, route: this.route || "-", snd: !!this.skReal, dev: `${dev} ${br}` };
+  }
+
+  testBell() { const c = this.ctx; if (!c) return; this.unlock(); const t = c.currentTime + 0.05; for (const [o, f] of [[0, 1175], [0.28, 1568], [0.56, 1175], [0.84, 1568]]) for (const [m, v] of [[1, 0.5], [2.01, 0.22], [2.98, 0.12]]) { const s = c.createOscillator(), g = c.createGain(); s.frequency.value = f * m; g.gain.setValueAtTime(0.0001, t + o); g.gain.exponentialRampToValueAtTime(v, t + o + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + o + 0.7); s.connect(g); g.connect(this.master); s.start(t + o); s.stop(t + o + 0.75); } }
+  testEnd() { /* zvonec izzveni sam */ }
+
   /** Ob vsakem dotiku: brskalnik dovoli zvok šele ob spustu prsta, iPhone ga po prekinitvi znova ustavi */
   unlock() {
-    if (!this.ctx) this.init(); if (!this.ctx) return; this.resume();
-    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) { /* */ }
+    this.session(); if (!this.ctx) this.init(); if (!this.ctx) return; const st = this.ctx.state === "running" && this.health() && this._mv === false; this._stall = st ? (this._stall || 0) + 1 : 0; if (this._stall > 2) { this._stall = 0; this.rebuild(); } this.resume(); if (this._out && this._out.paused) this._out.play().catch(() => {});
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
     if (ios && !navigator.audioSession && !this._sil) {      // starejši iPhone: tiha zanka v <audio>, da stikalo za tiho zvonjenje ne utiša igre
       const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); }; w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
@@ -2927,6 +2955,7 @@ async function boot() {
   audio.enabled = S.settings.sound;
   audio.volume = S.settings.volume / 100;
   audio.musicV = S.settings.music; audio.sfxV = S.settings.sfx; audio.station = S.settings.station;
+  audio.wantRoute = S.settings.aout; if (!S.settings.sndFix) { S.settings.sndFix = 1; soundFix(true); }      // enkrat: zvok nazaj na vklopljeno
   lookInit(); introInit();
   setLoaderProgress(1, "loader.init");
   bindLanguage();
