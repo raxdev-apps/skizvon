@@ -588,6 +588,12 @@ class AlpineAudio {
     if (this.airPan.pan) this.airPan.pan.setTargetAtTime(clamp((info.skiTurn || 0) * 0.3, -0.3, 0.3), now, 0.2);
   }
 
+  /** Snežni top ob progi: brnenje ventilatorja in sikanje vode */
+  gun(c, now) {
+    if (!this.dry || !this._sndP) return; const k = c ? c.k : 0; if (!this.gunN) { if (k < 0.02) return; const C = this.ctx, g = C.createGain(), p = C.createStereoPanner ? C.createStereoPanner() : C.createGain(), N = (type, f, Q, v) => { const s = this._noiseSource(), F = C.createBiquadFilter(), G = C.createGain(); s.loop = true; F.type = type; F.frequency.value = f; F.Q.value = Q; G.gain.value = v; s.connect(F); F.connect(G); G.connect(g); s.start(C.currentTime, Math.random() * 2); }; g.gain.value = 0; N("bandpass", 330, 0.8, 0.8); N("highpass", 3600, 0.4, 0.16); for (const [f, v] of [[98, 0.16], [196, 0.09], [294, 0.05]]) { const o = C.createOscillator(), G = C.createGain(); o.type = "triangle"; o.frequency.value = f; G.gain.value = v; o.connect(G); G.connect(g); o.start(); } g.connect(p); p.connect(this.dry); this.gunN = { g, p }; }
+    this.gunN.g.gain.setTargetAtTime(k > 0.03 ? k * 1.45 : 0, now, 0.12); if (this.gunN.p.pan) this.gunN.p.pan.setTargetAtTime(c ? c.pan : 0, now, 0.1);
+  }
+
   /** Navijači: c = { k: 0–1 bližina, pan } */
   crowd(c, now) {
     const k = c ? c.k : 0; if (!this.crowdG) return; this.crowdG.gain.setTargetAtTime(k * (0.85 + 0.15 * Math.sin(now * 1.3)), now, 0.25); this.crowdF.frequency.setTargetAtTime(900 + 4200 * k, now, 0.25); if (this.crowdP.pan) this.crowdP.pan.setTargetAtTime(clamp(c ? c.pan : 0, -0.8, 0.8), now, 0.2);
@@ -955,7 +961,7 @@ class AlpineAudio {
     this.windFilter.frequency.setTargetAtTime(320 + wind * 18 + speed * (ski ? 26 : 14), now, 0.25);
     this.whistleGain.gain.setTargetAtTime(wind > 12 ? (wind - 12) / 40 * gust : 0, now, 0.6);
     // smuči
-    this._skiMix(info, now, speed, ski && !!info.onGround); this._airMix(info, now, speed, ski); this.crowd(ski ? info.crowd : null, now);
+    this._skiMix(info, now, speed, ski && !!info.onGround); this._airMix(info, now, speed, ski); this.crowd(ski ? info.crowd : null, now); this.gun(ski ? info.gun : null, now);
     // žičnice
     this._cat(info.cat);
     const prox = ski ? 0 : info.liftProx || 0;
@@ -3044,7 +3050,7 @@ function loop(now) {
     skiSpeed: skiing && !ski.cat ? ski.vel.length() : 0,
     skiEdge: skiing ? ski.edge || 0 : 0,
     skiSkid: skiing ? ski.skid || 0 : 0,
-    live: skiing && !!ski.live, skiG: skiing ? Math.abs(ski.latAcc || 0) : 0, skiTuck: skiing && !!ski.tuckOn, crowd: skiing ? crowdNear() : null, skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? -(ski.steerS || 0) : 0,
+    live: skiing && !!ski.live, skiG: skiing ? Math.abs(ski.latAcc || 0) : 0, skiTuck: skiing && !!ski.tuckOn, crowd: skiing ? crowdNear() : null, gun: skiing && ski.live && world.raceGuns ? world.gunNear(ski.pos.x, ski.pos.z, ski.yaw) : null, skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? -(ski.steerS || 0) : 0,
     skiPowder: skiing && (ski.surf === "powder" || !!(ski.cond && ski.cond.fresh)), skiIce: skiing ? ski.icy || 0 : 0,
     onGround: skiing ? ski.onGround && ski.state === "run" : false,
     cat: skiing && ski.cat ? { v: Math.abs(ski.cat.v), load: ski.cat.pit || 0, down: ski.cat.lift < 0.5 } : null,

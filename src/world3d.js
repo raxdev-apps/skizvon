@@ -836,7 +836,7 @@ function createSky() {
       uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
       uStars: { value: 0 },
       uCloud: { value: 0 },
-      uTime: { value: 0 }, uCir: { value: cirrusTex() }, uDay: { value: 1 }, uClr: { value: 0 }
+      uTime: { value: 0 }, uCir: { value: cirrusTex() }, uDay: { value: 1 }, uClr: { value: 0 }, uDusk: { value: 0 }
     },
     vertexShader: `
       varying vec3 vDir;
@@ -848,7 +848,7 @@ function createSky() {
     fragmentShader: `
       uniform vec3 uTop; uniform vec3 uHorizon; uniform vec3 uGround;
       uniform vec3 uSunDir; uniform vec3 uSunColor; uniform float uSunVis;
-      uniform vec3 uMoonDir; uniform float uStars; uniform float uCloud; uniform float uTime; uniform sampler2D uCir; uniform float uDay; uniform float uClr;
+      uniform vec3 uMoonDir; uniform float uStars; uniform float uCloud; uniform float uTime; uniform sampler2D uCir; uniform float uDay; uniform float uClr; uniform float uDusk;
       float rn(float x){ float i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(fract(sin(i * 12.9898) * 43758.5453), fract(sin((i + 1.) * 12.9898) * 43758.5453), f); }
       float ridge(float a, float s){ return rn(a * 5. + s) * .55 + rn(a * 13. + s * 2.) * .28 + rn(a * 31. + s) * .12 + rn(a * 74. + s) * .05; }
       varying vec3 vDir;
@@ -864,16 +864,24 @@ function createSky() {
         col += uSunColor * pow(sd, 64.0) * 0.6 * (1.0 - uCloud);
         float band = exp(-abs(h) * 9.0) * pow(sd, 2.0);
         col += uSunColor * band * 0.25 * (1.0 - uClr * 0.6);
+        // sončni zahod po Janezovih fotografijah: oranžen pas tik nad morjem megle, rumen prehod, sivo modro nebo
+        if (uDusk > 0.0) {
+          float k = pow(clamp(dot(normalize(dir.xz + 1e-5), normalize(uSunDir.xz)) * 0.5 + 0.5, 0.0, 1.0), 1.7), e = max(h, 0.0);
+          vec3 far = mix(vec3(0.48, 0.34, 0.44), vec3(0.17, 0.24, 0.42), smoothstep(0.0, 0.20, e));
+          vec3 sunS = mix(vec3(1.30, 0.36, 0.02), vec3(1.05, 0.52, 0.11), smoothstep(0.0, 0.07, e)); sunS = mix(sunS, vec3(0.42, 0.38, 0.34), smoothstep(0.045, 0.17, e)); sunS = mix(sunS, vec3(0.16, 0.22, 0.36), smoothstep(0.12, 0.38, e));
+          vec3 dk = mix(far, sunS, k); dk = mix(dk, vec3(0.05, 0.09, 0.21), smoothstep(0.26, 0.9, e)); dk += vec3(1.0, 0.45, 0.12) * (pow(sd, 90.0) * 0.55 + pow(sd, 14.0) * 0.07);
+          col = mix(col, mix(dk, uGround, smoothstep(0.0, -0.18, h)), uDusk);
+        }
         // modri hribi za morjem megle (Polhograjsko, Notranjska)
         if (uClr > 0.01 && h < 0.09) { float az = atan(dir.z, dir.x) + 4.0, fw = fwidth(h) + 0.0006;
-          float r1 = -0.012 + ridge(az, 3.0) * 0.040, r2 = -0.034 + ridge(az * 1.3, 11.0) * 0.040; vec3 hz = mix(uHorizon, uSunColor, 0.12 * pow(sd, 3.0));
-          col = mix(col, mix(vec3(0.150, 0.270, 0.470), hz, 0.42), smoothstep(r1 + fw, r1 - fw, h) * uClr); col = mix(col, mix(vec3(0.075, 0.150, 0.300), hz, 0.20), smoothstep(r2 + fw, r2 - fw, h) * uClr); }
+          float r1 = -0.012 + ridge(az, 3.0) * 0.040, r2 = -0.034 + ridge(az * 1.3, 11.0) * 0.040; vec3 hz = mix(uHorizon, uSunColor, 0.12 * pow(sd, 3.0)); hz = mix(hz, vec3(0.20, 0.17, 0.27), uDusk);
+          col = mix(col, mix(vec3(0.150, 0.270, 0.470) * (1.0 - uDusk * 0.72), hz, 0.42), smoothstep(r1 + fw, r1 - fw, h) * uClr); col = mix(col, mix(vec3(0.075, 0.150, 0.300) * (1.0 - uDusk * 0.75), hz, 0.20), smoothstep(r2 + fw, r2 - fw, h) * uClr); }
         // visoki tanki oblaki (cirusi), raztegnjeni v smer vetra
         if (h > 0.015 && uDay > 0.01) {
           vec2 q = dir.xz / (h + 0.16); q = mat2(0.86, 0.5, -0.5, 0.86) * q + uTime * 0.0006; float w = texture2D(uCir, q * vec2(0.05, 0.05) + 0.3).g;
           q += (w - 0.5) * 0.9; float a1 = texture2D(uCir, q * vec2(0.10, 0.34)).r, a2 = texture2D(uCir, q * vec2(0.31, 1.15) + 0.4).g, a3 = texture2D(uCir, q * vec2(0.9, 2.6)).r;
           float ci = smoothstep(0.44, 0.92, a1 * 0.62 + a2 * 0.26 + a3 * 0.14) * smoothstep(0.26, 0.60, w) * smoothstep(0.015, 0.16, h) * (1.0 - 0.8 * smoothstep(0.24, 0.5, h));
-          col = mix(col, mix(vec3(0.93, 0.95, 1.0), uSunColor, 0.25) * (0.95 + 0.5 * pow(sd, 5.0)), ci * 0.72 * uDay * (1.0 - uCloud));
+          col = mix(col, mix(mix(vec3(0.93, 0.95, 1.0), uSunColor, 0.25), vec3(0.92, 0.50, 0.36), uDusk * 0.85) * (0.95 + 0.5 * pow(sd, 5.0)), ci * 0.72 * uDay * (1.0 - uCloud));
         }
         // sončni disk (HDR → bloom)
         col += uSunColor * smoothstep(0.99955, 0.99985, sd) * 9.0 * uSunVis * (1.0 - uCloud * 0.9);
@@ -3718,6 +3726,13 @@ class World3D {
       fogC.lerp(_c.set(0xb9cdee), 0.7 * lk);
       su.uTop.value.lerp(_c.set(0x1549b0), 0.55 * lk); su.uHorizon.value.lerp(_c.set(0xb4cff2), 0.45 * lk);
       su.uClr.value = this.liveClear ? lk : 0; if (this.liveClear) { if (this.cloudU) { const c = this.cloudU; c.uFog.value.lerp(_c.set(0xbccce2), 0.8 * lk); c.uShade.value.multiplyScalar(1 - 0.3 * lk); c.uLight.value.multiplyScalar(1 - 0.12 * lk); } su.uTop.value.lerp(_c.set(0x08307f), 0.85 * lk); su.uHorizon.value.lerp(_c.set(0x7ea8dc), 0.75 * lk); }      // jasen dan nad meglo: temno modro nebo kot na Janezovih posnetkih
+    }
+
+    // tekma ob sončnem zahodu: sonce tik nad meglo, topla svetloba s strani, modre sence
+    const dusk = su.uDusk.value = look && this.liveClear && this.liveDusk ? 1 : 0; if (dusk) {
+      const D = this._dkD || (this._dkD = new THREE.Vector3()); D.set(sun.hx, 0.20, sun.hz).normalize(); lightDir = D; su.uClr.value = 1; if (this.terrainUniforms) this.terrainUniforms.uSunDirView.value.copy(D).transformDirection(this.camera.matrixWorldInverse);
+      su.uSunColor.value.set(0xff8a3c); this.sun.color.set(0xffa868); this.sun.intensity = 2.7; this.hemi.color.set(0x7896e4); this.hemi.groundColor.set(0x7078a8); this.hemi.intensity = 0.80; fogC.set(0x77738f); su.uGround.value.set(0x6f6470); su.uHorizon.value.set(0xc07a5a);
+      if (this.cloudU) { const c = this.cloudU; c.uFog.value.set(0xb58a78); c.uLight.value.set(0xe8b08a); c.uShade.value.set(0x5d5f86); }
     }
 
     // sence sledijo pogledu

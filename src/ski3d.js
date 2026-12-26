@@ -1383,7 +1383,7 @@ class SkiMode {
 
   _dropGates(grp) {
     this.root.remove(grp);
-    grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); if (o.material && o.material !== this._vcMat) o.material.dispose(); });
+    grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.customDepthMaterial) o.customDepthMaterial.dispose(); if (o.material && o.material !== this._vcMat && o.material !== this._lumpM) o.material.dispose(); });
   }
 
   _endRace() {
@@ -1490,6 +1490,7 @@ class SkiMode {
         if (list) for (const o of list) out.push(o);
       }
     }
+    const RG = this.world.raceGuns; if (RG) for (const q of RG.pos) if (Math.abs(q.x - x) < 24 && Math.abs(q.z - z) < 24) out.push(q.ob || (q.ob = { x: q.x, z: q.z, r: 0.8, kind: "tower", id: "rg" + Math.round(q.x) + "_" + Math.round(q.z) }));
     if (this.forest && this.forest.ims.length) {
       const T = this.forest.T, i = Math.floor(x / T), j = Math.floor(z / T);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of this.forest.tile(i + a, j + b)) out.push(o);
