@@ -91,6 +91,6 @@ function lookInit() {
   if (S.settings.station) raLast = S.settings.station;
   audio.onSong = () => { if (S.ready) { radioFlash(); if (!$("radioModal").classList.contains("hidden")) radioDraw(); } };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") radioClose(); });
-  document.addEventListener("visibilitychange", () => { if (audio.ctx) { if (document.hidden) audio.ctx.suspend().catch(() => {}); else audio.resume(); } });
+  document.addEventListener("visibilitychange", () => { if (audio.ctx) { if (document.hidden) { if (audio._sil) audio._sil.pause(); audio.ctx.suspend().catch(() => {}); } else audio.unlock(); } });
   window.addEventListener("langchange", lookTexts); lookTexts(); radioDraw();
 }

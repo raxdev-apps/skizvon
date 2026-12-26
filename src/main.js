@@ -416,18 +416,31 @@ class AlpineAudio {
   }
 
   resume() {
-    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+    const c = this.ctx; if (c && c.state !== "running" && c.state !== "closed") c.resume().catch(() => {});      // iPhone pozna še stanje "interrupted" (klic, zaklenjen zaslon)
+  }
+
+  /** Ob vsakem dotiku: brskalnik dovoli zvok šele ob spustu prsta, iPhone ga po prekinitvi znova ustavi */
+  unlock() {
+    if (!this.ctx) this.init(); if (!this.ctx) return; this.resume();
+    try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch (e) { /* */ }
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || "") && navigator.maxTouchPoints > 1);
+    if (ios && !navigator.audioSession && !this._sil) {      // starejši iPhone: tiha zanka v <audio>, da stikalo za tiho zvonjenje ne utiša igre
+      const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); }; w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true);
+      const a = (this._sil = new Audio(URL.createObjectURL(new Blob([b], { type: "audio/wav" })))); a.loop = true; a.setAttribute("playsinline", "");
+    }
+    if (this._sil && this._sil.paused && !document.hidden) this._sil.play().catch(() => {});
   }
 
   setEnabled(on) {
     this.enabled = !!on;
+    if (on) this.unlock(); else if (this._sil) this._sil.pause();
     if (this.ctx) this.master.gain.setTargetAtTime(this.enabled ? this.volume : 0, this.ctx.currentTime, 0.1);
   }
 
   /** Ločeni jakosti: radio in zvoki gore (0–100) */
   setLevels(music = 70, sfx = 80) {
     this.musicV = music; this.sfxV = sfx; if (!this.ctx) return;
-    const t = this.ctx.currentTime, k = sfx / 80; this.sfx.gain.setTargetAtTime(0.75 * k, t, 0.1); if (this.dry) this.dry.gain.setTargetAtTime(0.75 * k, t, 0.1); this.amb.gain.setTargetAtTime(0.55 * k, t, 0.1);
+    const t = this.ctx.currentTime, k = sfx / 80; this.sfx.gain.setTargetAtTime(0.75 * k, t, 0.1); if (this.dry) this.dry.gain.setTargetAtTime(1.95 * k, t, 0.1); this.amb.gain.setTargetAtTime(0.55 * k, t, 0.1);
   }
 
   /** Izbira postaje; null izklopi radio */
@@ -548,7 +561,7 @@ class AlpineAudio {
 
   _initSki() {
     const c = this.ctx, P = () => (c.createStereoPanner ? c.createStereoPanner() : c.createGain()); this.snd = { turns: [], bells: [] };
-    this.dry = c.createGain(); this.dry.gain.value = this.sfx.gain.value; this.dry.connect(this.master);      // brez dolgega odmeva: na odprtem snegu ga ni
+    this.dry = c.createGain(); this.dry.gain.value = this.sfx.gain.value * 2.6; this.dry.connect(this.master);      // brez dolgega odmeva: na odprtem snegu ga ni
     const out = this.skiOut = c.createGain(), pan = this.skiPan = P(); out.gain.value = 1.12; out.connect(pan); pan.connect(this.dry); this.airPan = P(); this.airPan.connect(this.dry);
     { const D = c.createDelay(0.2), fb = c.createGain(), lp = c.createBiquadFilter(); D.delayTime.value = 0.047; fb.gain.value = 0.52; lp.type = "lowpass"; lp.frequency.value = 2600; this.skiEcho = c.createGain(); this.skiEcho.gain.value = 0; out.connect(this.skiEcho); this.skiEcho.connect(D); D.connect(lp); lp.connect(fb); fb.connect(D); lp.connect(this.dry); }      // odmev v tunelu
     this._skiLayers({ grain: this._snowBuffer("grain"), scrape: this._snowBuffer("scrape"), glide: this._snowBuffer("glide") });
@@ -2741,7 +2754,7 @@ function bindUi() {
     buildMapLabels();
   });
   // prvi dotik → zvok
-  document.addEventListener("pointerdown", () => audio.init(), { once: true });
+  for (const k of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(k, () => { if (S.settings.sound) audio.unlock(); }, { capture: true, passive: true });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) audio.resume(); });
 }
 

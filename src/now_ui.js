@@ -42,7 +42,7 @@ function nowTick(skiing) {
 }
 function nowStop() { S.now = false; nowN = null; world.groomLive = null; world.forceClosed = false; world.nowLift = null; for (const id of world.lifts.keys()) world.setLiftState(id, { running: false, load: 0, queue: 0 }); S.snowSet = null; for (const p of world.pistes.values()) { p._nowDone = false; world.setPisteCondition(p.id, 1); } }
 /** Zemljevid za izbiro točke */
-function nowOpen() { closeLive(); S.now = true; S.snowSet = "now"; nowApply(); liveWeather(); S.mode = ski.active ? "ski" : "build"; openSkiChooser({ free: 1 }); }
+function nowOpen() { closeLive(); document.querySelector(".live-res")?.remove(); if (ski.active && (ski.live || ski.fin)) { S.liveSkip = true; ski.stop(); S.liveSkip = false; } S.now = true; S.snowSet = "now"; nowApply(); liveWeather(); S.mode = ski.active ? "ski" : "build"; openSkiChooser({ free: 1 }); }
 function nowSheet(sel) {
   const N = nowState(), p = sel && sel.pts[0], T = N.w.temp - ((p ? p.y : 1600) - 1600) * 0.0065, st = (k, v) => `<div><small>${esc(nw(k))}</small><b>${v}</b></div>`;
   return `<div class="mh"><span class="no s"><svg><use href="#i-flag"/></svg></span><div><strong>${esc(sel ? (sel.at ? nw("here") : sel.name) : nw("t"))}</strong><small>${sel ? `${fmtNumber(Math.round(p.y))} m${sel.nearName ? ` · ${esc(nw("near", { n: sel.nearName }))}` : ""}` : esc(nw("hint"))}</small></div><b class="nwc">${N.C.txt}</b></div>
@@ -51,7 +51,7 @@ function nowSheet(sel) {
     <div class="mact"><button class="btn btn-gold" data-m="now"><svg><use href="#i-ski"/></svg>${esc(nw("go"))}</button></div><p class="lvn">${esc(nw("src"))}</p>`.replace(/<p class="lvn">[\s\S]*$/, "").replace('<div class="mact">', `<div class="mrec"><span>${esc(nw("src"))}</span></div><div class="mact">`);
 }
 function nowGo(sel) {
-  const p = sel.pts[0], N = nowApply(p.y); nowT = 0; nowN = null; nowTick.m = -1; nowPistes(N); S.nowDrop = S.nowDrop || 0; nowY = null; world.setTime(N.C.m); closeSkiMap(); ski.tour = null; ski.at = p; ski.noPark = true; enterSki(sel.near); ski.noPark = false;
+  const p = sel.pts[0], N = nowApply(p.y); nowT = 0; nowN = null; nowTick.m = -1; nowPistes(N); S.nowDrop = S.nowDrop || 0; nowY = null; world.setTime(N.C.m); closeSkiMap(); ski.tour = null; ski.at = p; ski.noPark = true; enterSki(sel.near); ski.noPark = false; if (ski.active) { const k = ski._skier(); k.hp = 100; k.e = Math.max(k.e, 80); }
   toast(`${N.C.txt}, ${degC(N.w.temp - (p.y - 1600) * 0.0065)}. ${N.line}.`, "info");
 }
 /** Konec prostega smučanja: plačilo po prevoženi višini, ponoči za polovico več */

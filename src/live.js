@@ -3,12 +3,12 @@
    nasprotniki (pravi posnetki voženj ali računalniški tempo).
    ===================================================================== */
 const LIVE = [
-  { id: "smuk", no: 1, pf: [83,133,176,218,265,304,353,430,478,530,579,623,678,722,770,815,858,903,953], kind: "downhill", from: "Zvoh", long: true, top: true, cut: 1585, set: "sun", hour: 11, step: 80, half: 5.8, amp: 10, w: 44, gold: 70, col: "#d3222e" },
+  { id: "smuk", gl: 1, no: 1, pf: [84,136,180,222,268,311,355,430,480,530,579,624,677,721,770,817,861,907,957], kind: "downhill", from: "Zvoh", long: true, top: true, cut: 1585, set: "sun", hour: 11, step: 80, half: 5.8, amp: 10, w: 44, gold: 69, col: "#d3222e" },
   { id: "svsl", no: 2, pf: [77,150,201,275,335,408,468,519,583,628,676,706,746,788,818,856,883,924,968], kind: "superg", from: "Gradišče – Tiha dolina", cut: 725, set: "fresh", hour: 10, step: 62, half: 5.2, amp: 8.5, w: 36, gold: 44, col: "#e8821e" },
   { id: "vsl", no: 3, pf: [76,141,176,222,249,288,333,377,441,476,528,562,607,657,701,759,841,914,971], kind: "gs", from: "Njivice 1", cut: 525, set: "sun", hour: 13.5, step: 42, half: 4.2, amp: 6.5, w: 40, gold: 31, col: "#1f62e0" },
   { id: "sl", no: 4, pf: [83,137,187,233,277,317,367,398,444,489,527,561,603,723,768,808,845,881,930], kind: "slalom", from: "Tekmovalna steza II", set: "ice", hour: 9.6, step: 25, half: 2.8, amp: 3.6, w: 36, gold: 33, col: "#1f9d57" },
   { id: "noc", no: 5, pf: [77,124,170,233,272,306,338,386,474,528,584,619,659,731,788,830,867,915,956], kind: "gs", from: "Hanek", set: "sun", hour: 19.2, step: 40, half: 4.2, amp: 6.4, w: 36, gold: 40, col: "#8b46d6" },
-  { id: "zvon", no: 6, lb: "★", pf: [69,114,156,195,235,300,349,399,446,490,532,575,620,675,739,808,858,902,955], kind: "downhill", from: "Zvoh", long: true, top: true, line: "zvonLine", set: "sun", hour: 11.5, step: 84, half: 5.8, amp: 10, w: 44, gold: 103, col: "#14283f", title: "ZVON RACE", fans: [-470, -350, -2000, 2000] },
+  { id: "zvon", gl: 1, no: 6, lb: "★", pf: [78,129,174,218,262,333,386,436,484,533,579,626,671,720,771,820,865,908,958], kind: "downhill", from: "Zvoh", long: true, top: true, line: "zvonLine", set: "sun", hour: 11.5, step: 84, half: 5.8, amp: 10, w: 44, gold: 95, col: "#14283f", title: "ZVON RACE", fans: [-470, -350, -2000, 2000] },
   { id: "kris", no: 7, lb: "★", pf: [73,118,162,204,249,296,345,405,460,521,576,625,672,712,757,794,868,917,961], kind: "downhill", from: "Zvoh", long: true, top: true, line: "krisLine", set: "sun", hour: 11.5, step: 82, half: 5.8, amp: 8, w: 36, gold: 97, col: "#c2185b", title: "KRIŠKA RACE", fans: [-2000, 2000, -735, -640] }
 ];
 const LIVE_MED = { gold: 1, silver: 1.06, bronze: 1.16 };

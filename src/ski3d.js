@@ -1152,6 +1152,7 @@ class SkiMode {
 
   /** Premik na vrh druge proge (z zemljevida) */
   jumpTo(id) {
+    this._liveOff();      // po dirki: ciljna kamera in ustavljanje ne smeta ostati
     const run = this._runRec(id);
     if (!run) return { ok: false, reason: "missing" };
     this._endRace(); this._sarEnd();
@@ -1743,7 +1744,8 @@ class SkiMode {
         if (a > 6.5) this.pump = Math.min(1, (this.pump || 0) + dt * 1.6 * (1 - sk)); else if (this.pump > 0.3 && a < 3.5) { vel.addScaledVector(_f, sgn * 0.75 * this.pump); this.kick = this.pump; this.pump = 0; } else this.pump = Math.max(0, (this.pump || 0) - dt * 0.6);      // energija iz ukrivljene smučke ob izhodu iz zavoja
       } else mk += Math.abs(this.lean) * 0.022;
       if (this.tired > 0.66) mk += 0.34 * (this.tired - 0.66) * 3 * sstep(7, 13, speed);   // prazen smučar pelje počasi
-      const drag = SKI.airDrag * (inp.tuck ? lerp(this.live ? 0.36 : SKI.tuckDragMult, 1, (this.live ? 0.3 : 0.45) * Math.abs(st)) : this.live ? 0.86 : 1) * speed * speed / SKI.mass;
+      const flat = this.live && this.live.C.gl && surf === "groomed" ? this.live.C.gl * (1 - sstep(0.1, 0.21, -_f.y * sgn)) : 0; mk *= 1 - 0.45 * flat;      // tekmovalna drsna ploskev na položnem: smučka obdrži hitrost s strmine
+      const drag = (1 - 0.45 * flat) * SKI.airDrag * (inp.tuck ? lerp(this.live ? 0.36 : SKI.tuckDragMult, 1, (this.live ? 0.3 : 0.45) * Math.abs(st)) : this.live ? 0.86 : 1) * speed * speed / SKI.mass;
       const ns = Math.max(0, speed - (mk * N + drag) * dt);
       if (speed > 0) vel.multiplyScalar(Math.min(ns, SKI.maxSpeedKmh / 3.6) / speed);
       speed = ns;
@@ -2371,7 +2373,8 @@ class SkiMode {
     if (this.onPiste && this.piste) {
       const q = this.piste.points, a = q[this.progressIdx], b = q[Math.min(q.length - 1, this.progressIdx + 5)];
       const l = Math.hypot(b.x - a.x, b.z - a.z);
-      if (l > 1) { dx += (b.x - a.x) / l * 1.3; dz += (b.z - a.z) / l * 1.3; }
+      const pull = this.race || vh < 1.5 ? 1.3 : 1.3 * clamp(((b.x - a.x) * this.vel.x + (b.z - a.z) * this.vel.z) / (l * vh || 1), 0, 1);      // prosto: proga usmerja kamero le, če pelješ po njej
+      if (l > 1) { dx += (b.x - a.x) / l * pull; dz += (b.z - a.z) / l * pull; }
     }
     if (vh > 1.5) { const k = clamp(vh / 9, 0, 1) * 1.35; dx += this.vel.x / vh * k; dz += this.vel.z / vh * k; }
     if (this.state === "lift" && this.ride) { dx = this.ride.dx; dz = this.ride.dz; }
@@ -2381,6 +2384,7 @@ class SkiMode {
     da = Math.atan2(Math.sin(da), Math.cos(da));
     this.camAngV = lerp(this.camAngV || 0, clamp(da * 2, -1.6, 1.6), ease(4.5));
     this.camAng += this.camAngV * dt;
+    if (!this.race && vh > 2.5 && this.state === "run") { const q = Math.atan2(this.vel.x, this.vel.z) - this.camAng, o = Math.atan2(Math.sin(q), Math.cos(q)), lim = lerp(0.7, 0.45, clamp((vh - 2.5) / 7, 0, 1)); if (Math.abs(o) > lim) this.camAng += (o - Math.sign(o) * lim) * ease(5); }      // smučar je vedno viden od zadaj, tudi pri vožnji prečno
     const ax = Math.sin(this.camAng), az = Math.cos(this.camAng);
 
     const slope = Math.atan((S(P.x - ax * 10, P.z - az * 10) - S(P.x + ax * 16, P.z + az * 16)) / 26);
