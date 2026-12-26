@@ -340,14 +340,14 @@ class SnowPatch {
           baseC = mix(baseC, snowC, sNear * 0.95 * (1.0 - vG.w));
           float nearK = 1.0 - smoothstep(30.0, 120.0, sDist);
           // sledi drugih smučarjev: na urejeni progi zareze robnikov, v novem snegu skoraj nič
-          vec2 pU = vec2(vG.y * 9.0 / 12.0, vG.z * 18.0 / 48.0); uS = texture2D(uUs, pU); float usK = gx * (1.0 - 0.7 * fr) * smoothstep(0.34, 0.62, gB.b * 0.5 + gC.b * 0.5) * (1.0 - catM.r);
+          vec2 pU = vec2(vG.y * 9.0 / 12.0, vG.z * 18.0 / 48.0); uS = texture2D(uUs, pU); float usK = gx * (1.0 - 0.7 * fr) * smoothstep(0.30, 0.56, gB.b * 0.5 + gC.b * 0.5) * (1.0 - catM.r);
           trk = texture2D(uTrk, vW.xz / uTrkL).rgb * tK;
           // rebra ratraka na 6 cm; kar je manjše od pike, izgine namesto da migota
           float acr = vG.y * 9.0 + (gC.b - 0.5) * 0.12; cPh = acr / 0.06 * 6.28318; cFw = fwidth(acr) / 0.06; cK = gx * (1.0 - 0.8 * fr) * (1.0 - 0.45 * uCond.y) * (1.0 - trk.b) * (1.0 - 0.75 * usK * uS.a) * (0.55 + 0.75 * gB.b) * max(1.0, 1.6 * catM.r);
           float cV = 1.0 - smoothstep(0.22, 0.62, cFw), band = texture2D(uGr, vec2(acr * 0.19, vG.z * 0.02)).b - 0.5, band2 = texture2D(uGr, vec2(acr * 0.045, vG.z * 0.011) + 0.5).b - 0.5, seam = 1.0 - smoothstep(0.03, 0.11, abs(fract(acr / 4.6) - 0.5) * 4.6);
-          baseC *= 1.0 + cK * (0.055 * cos(cPh) * cV + (0.16 * band + 0.10 * band2) * (1.0 - smoothstep(60.0, 170.0, sDist))) - cK * seam * 0.10 * nearK;
+          baseC *= 1.0 + cK * (0.10 * cos(cPh) * cV + (0.20 * band + 0.13 * band2) * (1.0 - smoothstep(60.0, 170.0, sDist))) - cK * seam * 0.10 * nearK;
           baseC *= 1.0 + ((gB.b - 0.5) * 0.10 + (gA.b - 0.5) * 0.09) * nearK;
-          baseC *= mix(vec3(1.0), mix(vec3(0.70, 0.79, 0.93), vec3(1.05), smoothstep(0.32, 0.62, uS.b)), usK * 0.8 * (1.0 - smoothstep(60.0, 150.0, sDist)));
+          baseC *= mix(vec3(1.0), mix(vec3(0.52, 0.65, 0.88), vec3(1.09), smoothstep(0.30, 0.62, uS.b)), usK * 0.9 * (1.0 - smoothstep(60.0, 150.0, sDist)));
           float iceK = uCond.x < 0.01 ? 0.0 : uCond.x * mix(0.42, 1.0, smoothstep(-0.45, 0.2, sin(vW.x * 0.071 + sin(vW.z * 0.053) * 1.7) * sin(vW.z * 0.083 + sin(vW.x * 0.047) * 1.3))) * (0.8 + 0.2 * skN(vW.xz * 0.7)) * (1.0 - vG.w) * (1.0 - smoothstep(160.0, 260.0, sDist));
           // lastna sled: zglajeno dno je modrikasto, nasuti rob je svež in bel
           float tDeep = 1.0 - exp(-trk.r * 7.0); trkBump = trk.g * (1.0 - tDeep);
@@ -371,7 +371,7 @@ class SnowPatch {
             normal = normalize(normal + (viewMatrix * vec4(gn.x, 0.0, gn.y, 0.0)).xyz * wet);
             if (gx > 0.01) {
               mat3 tf = getTangentFrame(-vViewPosition, nonPerturbedNormal, vec2(vG.y * 9.0, vG.z * 18.0)); float cV = 1.0 - smoothstep(0.22, 0.62, cFw);
-              vec2 un = (uS.rg - 0.5) * 1.5 * usK * (1.0 - 0.6 * min(iceK, 1.0)) * (1.0 - smoothstep(35.0, 110.0, sDist)); un.x += cK * (0.40 * sin(cPh) * cV + 0.45 * (texture2D(uGr, vec2(vG.y * 1.71, vG.z * 0.02)).r - 0.5)) * (1.0 - 0.92 * min(iceK, 1.0));
+              vec2 un = (uS.rg - 0.5) * 2.7 * usK * (1.0 - 0.6 * min(iceK, 1.0)) * (1.0 - smoothstep(35.0, 110.0, sDist)); un.x += cK * (0.62 * sin(cPh) * cV + 0.45 * (texture2D(uGr, vec2(vG.y * 1.71, vG.z * 0.02)).r - 0.5)) * (1.0 - 0.92 * min(iceK, 1.0));
               normal = normalize(normal + tf[0] * un.x + tf[1] * un.y);
             }
           }
@@ -404,7 +404,7 @@ class SnowPatch {
           #include <dithering_fragment>`);
     };
     if (fine) mat.defines.FINE_H = this.fineHalf.toFixed(3);
-    mat.customProgramCacheKey = () => "ski-patch-v7" + (fine ? "f" : "");
+    mat.customProgramCacheKey = () => "ski-patch-v8" + (fine ? "f" : "");
     return mat;
   }
 
@@ -1738,7 +1738,7 @@ class SkiMode {
       const rock = onRun ? 0 : rockiness(d, pos.x, pos.z);
       if (rock > 0.6) mk += rock * 0.25;
       if (this.live) {      // tekmovalni motor: čist rez po robniku skoraj nič ne stane, zdrs in pozen, sunkovit zavoj pa veliko
-        const a = Math.abs(this.latAcc), sk = sstep(0.05, 0.3, as); mk += 0.004 * Math.max(0, a - 5) + sk * 0.11 * clamp(speed / 14, 0, 1); this.clean = lerp(this.clean === undefined ? 1 : this.clean, a > 4 && sk < 0.25 ? 1 : a > 4 ? 0 : 0.5, 1 - Math.exp(-dt * 3));
+        const a = Math.abs(this.latAcc), sk = this._sk = sstep(0.05, 0.3, as); mk += 0.004 * Math.max(0, a - 5) + sk * 0.11 * clamp(speed / 14, 0, 1); this.clean = lerp(this.clean === undefined ? 1 : this.clean, a > 4 && sk < 0.25 ? 1 : a > 4 ? 0 : 0.5, 1 - Math.exp(-dt * 3));
         if (a > 6.5) this.pump = Math.min(1, (this.pump || 0) + dt * 1.6 * (1 - sk)); else if (this.pump > 0.3 && a < 3.5) { vel.addScaledVector(_f, sgn * 0.75 * this.pump); this.kick = this.pump; this.pump = 0; } else this.pump = Math.max(0, (this.pump || 0) - dt * 0.6);      // energija iz ukrivljene smučke ob izhodu iz zavoja
       } else mk += Math.abs(this.lean) * 0.022;
       if (this.tired > 0.66) mk += 0.34 * (this.tired - 0.66) * 3 * sstep(7, 13, speed);   // prazen smučar pelje počasi
@@ -1755,6 +1755,7 @@ class SkiMode {
       if (!inp.brake && speed < 12 && _f.y * sgn < 0.06 && this.state === "run") vel.addScaledVector(_f, sgn * 5.2 * (1 - speed / 12) * (1 - 0.4 * (this.tired || 0)) * dt);
 
       this.edge = clamp(Math.abs(this.lean) * 0.9 + this.skid * 0.5, 0, 1.4) * clamp(speed / 6, 0, 1);
+      if (this.live && this.race && this.state === "run") this._anTick(dt, speed, !!inp.brake);
       this.shake = lerp(this.shake, (surf === "groomed" ? (1 - quality) * 0.4 + (C.fresh || C.wet ? 0 : 0.12) + this.icy * 0.45 : 0.25) * clamp(speed / 18, 0, 1) + this.skid * 0.3, 1 - Math.exp(-dt * 6));
 
       // premik

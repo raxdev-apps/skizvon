@@ -52,7 +52,7 @@ const SkiLive = {
     const en = getLanguage() !== "sl", s0 = this._pointAt(11), sa = buildArch(6.6, 5.7, 0x1450d8, "START", this.envT); sa.position.set(s0.x, this.gy(s0.x, s0.z), s0.z); sa.rotation.y = Math.atan2(s0.tx, s0.tz); grp.add(sa);
     const e = this._pointAt(L - 14), hw = 8.5, fa = buildArch(hw, 6.6, 0xd3222e, en ? "FINISH" : "CILJ", this.envT); fa.position.set(e.x, this.gy(e.x, e.z), e.z); fa.rotation.y = Math.atan2(e.tx, e.tz); grp.add(fa);
     for (const o of [0, 0.9]) grp.add(this._dye(e.x - e.nx * hw + e.tx * o, e.z - e.nz * hw + e.tz * o, e.x + e.nx * hw + e.tx * o, e.z + e.nz * hw + e.tz * o, 0.55, o ? 0xe02440 : 0x222433, 0.8));
-    this.root.add(grp); this.course.gates = gates; this.race = { p: rec, kind: C.kind, along: 0, grp, gm, t: 0, missed: 0, passed: 0, next: 0, splits: [], best: null, ref: C.gold }; this.world.skiRacing = true; this.score = this.penalty = 0; this.trickLog = []; this.topSpeed = this.totalAir = 0; this._markNext(); return gates;
+    this.root.add(grp); this.course.gates = gates; this.an = null; this.race = { p: rec, kind: C.kind, along: 0, grp, gm, t: 0, missed: 0, passed: 0, next: 0, splits: [], best: null, ref: C.gold }; this.world.skiRacing = true; this.score = this.penalty = 0; this.trickLog = []; this.topSpeed = this.totalAir = 0; this._markNext(); return gates;
   },
 
   /** Kje na trasi je tunel (m od starta), -1 če ga ni */
@@ -139,7 +139,7 @@ const SkiLive = {
       if (R.lab) { _v3.set(x, y + 2.35, z).project(this.world.camera); const on = _v3.z < 1 && Math.abs(_v3.x) < 1 && D > 5 && D < 260; R.lab.classList.toggle("on", on); if (on) R.lab.style.transform = `translate(${Math.round((_v3.x * 0.5 + 0.5) * W)}px,${Math.round((0.5 - _v3.y * 0.5) * Hh)}px) translate(-50%,-100%)`; } });
   },
 
-  _liveOver(ok) { const r = this.race, V = this.live, C0 = V.C.gold, res = { ok, C: V.C, time: Math.round((r.t + this.penalty) * 100) / 100, penalty: this.penalty, gates: r.passed, total: this.course.gates.length, top: Math.round(this.topSpeed * 3.6), trace: V.tr.slice() }; V.old = r.grp; r.grp = null; const q = res.time / (r.ref || C0); this._endRace(); this.free = false; this._finStart(ok, r); this._hud.hud.classList.add("fin"); this.fin.rank = ok ? (q <= LIVE_MED.gold ? 1 : q <= LIVE_MED.silver ? 2 : q <= LIVE_MED.bronze ? 3 : 0) : 0; this.world.skiRacing = true; this._hud.banner.classList.remove("on"); this._bt = 0; if (this.opts.onLive) this.opts.onLive(res); },
+  _liveOver(ok) { const r = this.race, V = this.live, C0 = V.C.gold, res = { ok, C: V.C, time: Math.round((r.t + this.penalty) * 100) / 100, penalty: this.penalty, gates: r.passed, total: this.course.gates.length, top: Math.round(this.topSpeed * 3.6), trace: V.tr.slice() }; res.an = this._anDone(res); V.old = r.grp; r.grp = null; const q = res.time / (r.ref || C0); this._endRace(); this.free = false; this._finStart(ok, r); this._hud.hud.classList.add("fin"); this.fin.rank = ok ? (q <= LIVE_MED.gold ? 1 : q <= LIVE_MED.silver ? 2 : q <= LIVE_MED.bronze ? 3 : 0) : 0; this.world.skiRacing = true; this._hud.banner.classList.remove("on"); this._bt = 0; if (this.opts.onLive) this.opts.onLive(res); },
 
   /** Po cilju: smučar odpelje še malo po ravnem, zasuče smuči in se ustavi, preden se teren vzpne */
   _finStart(ok, r) {
