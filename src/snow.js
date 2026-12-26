@@ -39,9 +39,9 @@ const SkiSnow = {
   /** Osveži razmere (na začetku in vsako sekundo in pol) */
   _conditions(force, dt = 0) {
     if (!force && (this._cT = (this._cT || 0) + dt) < 1.5) return; this._cT = 0;
-    const S = SNOW_SETS[this.opts.snowSet ? this.opts.snowSet() : ""], c = S ? { id: S.c, T: S.T, wind: WEATHER[S.wx].wind } : SkiMode.condOf(this.sim, this.pos ? this.pos.y : 1700);
+    const S = SNOW_SETS[this.opts.snowSet ? this.opts.snowSet() : ""], c = S ? { id: S.c, T: S.T, wind: S.wind || WEATHER[S.wx].wind } : SkiMode.condOf(this.sim, this.pos ? this.pos.y : 1700);
     this.cond = { ...SNOW[c.id], id: c.id, T: c.T, wind: c.wind };
-    if (this.patch) this.patch.uCond.value.set(this.cond.ice || 0, this.cond.wet || 0, this.cond.fresh || 0, 0);
+    if (this.patch) this.patch.uCond.value.set(this.cond.ice || 0, this.cond.wet || 0, this.cond.fresh || 0, this.world.groomLive ? 1 : 0);
     this._snowText();
   },
 

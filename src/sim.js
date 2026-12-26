@@ -2851,13 +2851,13 @@ class Simulation extends Emitter {
     if (this._worldTick % 6 !== 0) return; // težji del ~10× na sekundo
     for (const l of rt.lifts.values()) {
       if (l.rec.wip) continue;
-      world.setLiftState(l.rec.id, { running: !!l.running, load: l.util, queue: l.queue });
+      world.setLiftState(l.rec.id, world.nowLift || { running: !!l.running, load: l.util, queue: l.queue });
     }
     if (this._worldTick % 30 === 0) {
       this._gunsWorld(world);
       for (const p of rt.pistes.values()) {
         const wp = world.pistes.get(p.rec.id);
-        if (wp && Math.abs(wp.quality - p.rec.quality) > 0.03) world.setPisteCondition(p.rec.id, p.rec.quality);
+        if (wp && !world.groomLive && Math.abs(wp.quality - p.rec.quality) > 0.03) world.setPisteCondition(p.rec.id, p.rec.quality);
       }
       world.setGrooming({ count: Math.min(3, rs.equipment.groomer || 0), active: rs.ops.grooming });
     }

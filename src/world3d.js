@@ -3338,7 +3338,7 @@ class World3D {
     const active = this.open && (this.night < 0.5 || nightOk);
     let want = active ? Math.min(C.skiers.length, Math.round(this.guests * [0.06, 0.09, 0.16][this.sunK || 0])) : 0;
     const nF = this.sunK > 1 ? 36 : 22; if (this.skiFocus && !this.skiFocus.p.plan) want = Math.max(want, Math.min(C.skiers.length, nF));
-    if (!list.length || this.liveRace) want = 0;
+    if (!list.length || this.liveRace || this.forceClosed) want = 0;
     C.mesh.count = want; C.mesh.visible = want > 0;
     const gy = this.gy;
     for (let i = 0; i < C.skiers.length; i++) {
@@ -3437,7 +3437,10 @@ class World3D {
     return { x, z, y: this.gy(x, z) };
   }
 
+  /** Najbližji ratrak na progi: { k, pan } za zvok */
+  catNear(x, z, yaw) { let b = 1e9, q = null; for (const g of this.groomers) if (g.piste) { const p = g.group.position, d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < b) { b = d; q = p; } } if (b > 40000) return null; const d = Math.sqrt(b); return { k: 1 / (1 + b / 900), pan: clamp(-((q.x - x) * Math.cos(yaw) - (q.z - z) * Math.sin(yaw)) / (d + 3), -0.85, 0.85) }; }
   _parkGroomer(g) {
+    g.live = false;
     const p = this._garagePos(g.index);
     g.group.position.set(p.x, p.y, p.z);
     g.group.rotation.set(0, 0, 0);
@@ -3448,6 +3451,7 @@ class World3D {
   }
 
   _pickPisteForGroomer(g) {
+    const G = this.groomLive; if (G) { const T = new Set(this.groomers.filter((o) => o !== g && o.piste).map((o) => o.piste.id)); let b = null, bd = 1e12; for (const p of this.pistes.values()) { if (T.has(p.id) || p.quality > 0.98 || p.length < 150 || p.diff === "freeride") continue; const m = p.points[p.points.length >> 1], d = (m.x - G.x) ** 2 + (m.z - G.z) ** 2; if (d < bd) { bd = d; b = p; } } return b; }
     const taken = new Set(this.groomers.filter((o) => o !== g && o.piste).map((o) => o.piste.id));
     const cands = [...this.pistes.values()].filter((p) => !taken.has(p.id) && p.diff !== "freeride" && !p._groomedTonight);
     if (!cands.length) return null;
@@ -3458,7 +3462,7 @@ class World3D {
   _updateGroomers(dt) {
     if (this.catNight) return;
     const nightTime = this.night > 0.55 && !(this.nightSkiing && this.hours < GAME.nightCloseHour && this.hours > 12);
-    const active = this.grooming.active && nightTime;
+    const GL = this.groomLive, active = GL ? GL.on : this.grooming.active && nightTime;
     if (!active) {
       for (const p of this.pistes.values()) p._groomedTonight = false;
     }
@@ -3474,10 +3478,10 @@ class World3D {
         g.piste = p;
         g.s = 0;
         g.phase = "up";
-        g.lastIdx = p.points.length - 1;
+        g.lastIdx = p.points.length - 1; if (GL && !g.live) { g.live = true; g.phase = "down"; g.s = p.length * (0.15 + 0.35 * g.index); p.grooming = true; let q = 0; while (q < p.cum.length - 2 && p.cum[q + 1] < g.s) q++; g.lastIdx = q; }
       }
       const p = g.piste;
-      const speed = 9; // m/s (vizualno pospešeno)
+      const speed = GL ? GL.v : 9; // m/s (vizualno pospešeno)
       g.s += speed * dt;
       const L = p.length;
       // gor: od zadnje točke (spodaj) do prve (zgoraj); dol: od prve do zadnje → utrjuje
@@ -3489,7 +3493,7 @@ class World3D {
         along = g.s;
         if (g.s >= L) {
           p.grooming = false;
-          p._groomedTonight = true;
+          p._groomedTonight = true; if (GL) p._nowDone = true;
           this.setPisteCondition(p.id, 1);
           if (typeof this.onPisteGroomed === "function") this.onPisteGroomed(p.id);
           g.piste = null;
@@ -3525,7 +3529,7 @@ class World3D {
       }
       // reflektor
       if (g.spot) {
-        g.spot.intensity = 1600 * this.night;
+        g.spot.intensity = (GL ? 420 : 1600) * this.night;
         _v3.set(0, 3.2, 2.6).applyQuaternion(g.group.quaternion).add(g.group.position);
         g.spot.position.copy(_v3);
         _v3.set(0, -1.5, 22).applyQuaternion(g.group.quaternion).add(g.group.position);
@@ -3663,11 +3667,11 @@ class World3D {
   /** Naglavna svetilka smučarja ponoči (uporabi tretji reflektor ratrakov, da se senčilniki ne prevajajo znova) */
   _headlamp() {
     if (this.catNight) return;
-    const l = this.groomerSpots && this.groomerSpots[2]; if (!l || SKI_FX.on.value < 0.5) { if (this._lampOn && l) { l.intensity = 0; l.angle = 0.6; l.penumbra = 0.55; this._lampOn = false; } return; }
-    this._lampOn = true; l.intensity = 150 * this.night; l.angle = 0.85; l.penumbra = 1;
+    const l = this.groomerSpots && this.groomerSpots[2]; if (!l || SKI_FX.on.value < 0.5) { if (this._lampOn && l) { l.intensity = 0; l.decay = 2; l.angle = 0.6; l.penumbra = 0.55; this._lampOn = false; } return; }
+    this._lampOn = true; l.intensity = 12 * this.night; l.decay = 0.6; l.angle = 0.72; l.penumbra = 1;
     this.camera.getWorldDirection(_v3); _v3.y = 0; _v3.normalize();
-    l.position.copy(SKI_FX.ski.value); l.position.y += 2.4; l.position.addScaledVector(_v3, -0.6);
-    l.target.position.copy(SKI_FX.ski.value).addScaledVector(_v3, 17); l.target.position.y -= 3; l.target.updateMatrixWorld();
+    l.position.copy(SKI_FX.ski.value); l.position.y += 1.95; l.position.addScaledVector(_v3, 0.55);
+    l.target.position.copy(SKI_FX.ski.value).addScaledVector(_v3, 19); l.target.position.y -= 3.4; l.target.updateMatrixWorld();
   }
 
   _updateEnvironment(dt) {

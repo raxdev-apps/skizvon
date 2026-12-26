@@ -76,7 +76,7 @@ function closeSkiMap() {
 let mapLast = null, mapStart = null;
 /** Zemljevid. pick = { piste | lift: id } takoj izbere objekt */
 function openSkiChooser(pick) {
-  if (skiMapEl) return;
+  if (skiMapEl) return; const nowM = !!(pick && pick.free);
   const d = S.d, V = PAN; let runs = mapRuns();
   if (!runs.length) { toast(t("ski.noSlopes"), "warn"); audio.play("error"); return; }
   closePanel(); hideContext(); ski.paused = true; document.body.classList.add("map-open");
@@ -85,8 +85,8 @@ function openSkiChooser(pick) {
   let LF = lifts(), filter = "all", view = "map", sel = null, mode = pick && (pick.mode === "build" || pick.lift || (pick.piste && !world.pistes.has(pick.piste))) ? "build" : "ski", ST = skiStarts(runs), PL = new Map();
   const plans = () => { PL = new Map(); for (const o of [...LF, ...runs]) if (!o.built && (o.kind || o.no)) PL.set(o, buildStep(o)); }; plans();
   const longOf = (s) => (s.tour === undefined ? (s.tour = s.runs.length ? SkiMode.longest(d, new Set(s.runs.map((r) => (d.pistes.find((p) => p.name === r.name) || {}).id))) : null) : s.tour);
-  const el = (skiMapEl = document.createElement("div")); el.className = "ski-map";
-  el.innerHTML = `<header><button class="icon-btn ghost x" aria-label="${esc(mt("close"))}"><svg><use href="#i-close"/></svg></button><h2>${esc(mt("title"))}</h2><div class="mmode" role="tablist"><button data-mode="ski" role="tab"><svg><use href="#i-ski"/></svg>${esc(mt("ski"))}</button><button data-mode="build" role="tab"><svg><use href="#i-build"/></svg>${esc(mt("buildM"))}</button><button data-live="1" role="tab">LiveSki</button></div><button class="icon-btn ghost ml" data-v="list" aria-label="${esc(mt("list"))}" title="${esc(mt("list"))}"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg></button></header>
+  const el = (skiMapEl = document.createElement("div")); el.className = "ski-map" + (nowM ? " nw lvh" : "");
+  el.innerHTML = `<header><button class="icon-btn ghost x" aria-label="${esc(mt("close"))}"><svg><use href="#i-close"/></svg></button><h2>${esc(mt("title"))}</h2>${nowM ? `<div class="mmode lv3" role="tablist">${["races", "free", "cup", "week"].map((k) => `<button role="tab" data-nt="${k}" aria-selected="${k === "free"}">${esc(k === "free" ? nw("tab") : lv(k))}</button>`).join("")}</div>` : ""}<div class="mmode mm0" role="tablist"><button data-mode="ski" role="tab"><svg><use href="#i-ski"/></svg>${esc(mt("ski"))}</button><button data-mode="build" role="tab"><svg><use href="#i-build"/></svg>${esc(mt("buildM"))}</button><button data-live="1" role="tab">LiveSki</button></div><button class="icon-btn ghost ml" data-v="list" aria-label="${esc(mt("list"))}" title="${esc(mt("list"))}"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/></svg></button></header>
     <div class="mbody"><div class="mv"><canvas></canvas><div class="mf"></div><button class="icon-btn mfit" title="${esc(mt("fit"))}" aria-label="${esc(mt("fit"))}"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="mlist"></div></div><section class="msheet" aria-live="polite"></section>`;
   document.body.appendChild(el);
   const q = (s) => el.querySelector(s), cv = q("canvas"), ctx = cv.getContext("2d"), box = q(".mv"), img = mapImage("pan");
@@ -119,7 +119,7 @@ function openSkiChooser(pick) {
     const dpr = Math.min(2, window.devicePixelRatio || 1); if (!W || !H) return;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#c9d8e6"; ctx.fillRect(0, 0, W, H); ctx.imageSmoothingQuality = "high";
-    if (img.complete && img.naturalWidth) ctx.drawImage(img, ox, oy, V.w * Z, V.h * Z);
+    if (img.complete && img.naturalWidth) ctx.drawImage(img, ox, oy, V.w * Z, V.h * Z); if (nowM && nowState().dark) { ctx.fillStyle = "rgba(6,16,40,.56)"; ctx.fillRect(0, 0, W, H); }
     ctx.lineCap = ctx.lineJoin = "round"; const big = clamp(Z / zFit, 1, 1.9), used = [[0, 0, W, 58], [W - 64, H - 64, 64, 64]];
     const free = (x, y, w, h) => { if (used.some((u) => x < u[0] + u[2] && x + w > u[0] && y < u[1] + u[3] && y + h > u[1])) return false; used.push([x, y, w, h]); return true; };
     // žičnice: jeklenica s postajama
@@ -154,6 +154,7 @@ function openSkiChooser(pick) {
     // kraji
     for (const p of MAP_PLACES()) { if (mode === "ski" && p.st) continue; const m = mapXY(V, p), x = X(m), y = Y(m); ctx.font = `600 ${p.f || 14}px "Barlow Condensed", sans-serif`; const w = ctx.measureText(p.n).width + 12; if (x < 0 || y < 0 || x > W || y > H || (p.z1 && Z < zFit * p.z1) || !free(x - w / 2, y - 30, w, 24)) continue; plate(x, y - 7, p.n, { bg: p.bg, c: p.c, f: p.f }); }
     if (Z > zFit * 1.45) for (const l of LF) { const P = proj(l), a = P[0], b = P[P.length - 1], x = X([(a[0] * 0.45 + b[0] * 0.55), 0]), y = Y([0, a[1] * 0.45 + b[1] * 0.55]); ctx.font = '600 14px "Barlow Condensed", sans-serif'; const w = ctx.measureText(l.name).width + 12; if (l !== sel && free(x - w / 2, y - 26, w, 22)) plate(x, y - 5, l.name, { bg: "rgba(20,40,63,.88)", c: "#fff" }); }
+    if (nowM) for (const g of world.groomers) if (g.piste) { const m = mapXY(V, g.group.position), x = X(m), y = Y(m), r = 9; ctx.fillStyle = "rgba(255,200,60,.28)"; ctx.beginPath(); ctx.arc(x, y, 20, 0, 7); ctx.fill(); disc(x, y, r, "#e07a10"); ctx.fillStyle = "#fff"; ctx.fillRect(x - 5, y + 1, 10, 3.4); ctx.fillRect(x - 1.5, y - 4.5, 5, 5); }
     if (ski.active) { const m = mapXY(V, ski.pos), x = X(m), y = Y(m); ctx.fillStyle = "rgba(255,197,46,.35)"; ctx.beginPath(); ctx.arc(x, y, 17, 0, 7); ctx.fill(); disc(x, y, 7, "#f2a31e"); }
   }
 
@@ -180,7 +181,7 @@ function openSkiChooser(pick) {
   const nP = (n) => { const A = mt("nPiste"); return getLanguage() === "sl" ? A[n === 1 ? 0 : n === 2 ? 1 : n < 5 ? 2 : 3].replace("{n}", n) : A[n === 1 ? 0 : 1].replace("{n}", n); };
   const cycle = () => (mode === "build" ? [...LF, ...runs.filter((r) => r.no)].filter((o) => (!o.built && shown(o)) || o === sel) : sel.kind === "start" ? ST : sel.kind ? LF : runs.filter((r) => r.no).sort((a, c) => a.no - c.no));
   function sheet() {
-    const box2 = q(".msheet"); let html = ""; if (!sel) return;
+    const box2 = q(".msheet"); let html = ""; if (!sel) return; if (nowM) { const parts = nowSheet(sel).split(/(?=<div class="(?:mst|tags|mrec|mact)")/); if (box2.children.length !== parts.length) box2.innerHTML = parts.map(() => `<div class="mp"></div>`).join(""); parts.forEach((h, i) => { box2.children[i].html_ = h.trim(); }); return; }
     const many = cycle().length > 1;
     const nav = many ? `<button class="icon-btn" data-m="prev" aria-label="${esc(mt("prev"))}"><svg><use href="#i-prev2"/></svg></button><button class="icon-btn" data-m="next" aria-label="${esc(mt("next"))}"><svg><use href="#i-next2"/></svg></button>` : "";
     const J = sim.jobsView().find((j) => j.ref === sel.id && sel.id), wip = J ? `<span class="tag w">${esc(mt("wip", { t: fmtLong(J.left) }))}</span>` : "";
@@ -234,10 +235,10 @@ function openSkiChooser(pick) {
     if (now - last < 280) { last = 0; zoomAt(mx, my, 1.8); return; } last = now;
     const dist = (o) => { const P = proj(o); let m = 1e9; for (let i = 1; i < P.length; i++) { const ax = X(P[i - 1]), ay = Y(P[i - 1]), bx = X(P[i]) - ax, by = Y(P[i]) - ay, k = clamp(((mx - ax) * bx + (my - ay) * by) / (bx * bx + by * by || 1), 0, 1); m = Math.min(m, Math.hypot(ax + bx * k - mx, ay + by * k - my)); } return m; };
     if (mode === "ski") { const h = ST.map((x) => { const p = proj(x)[0]; return [Math.hypot(X(p) - mx, Y(p) - 14 - my), x]; }).sort((a, c) => a[0] - c[0])[0]; if (h && h[0] < 25) { audio.play("click"); haptic(6); choose(h[1]); return; } }
-    const hits = [...runs, ...LF].filter((o) => (mode === "build" ? shown(o) || o.built : !o.kind || o.built)).map((o) => [dist(o) + (mode === "ski" ? (o.kind ? 9 : 0) : o.built ? 9 : 0), o]).filter((h) => h[0] < (mode === "ski" ? 17 : 28)).sort((a, c) => a[0] - c[0]);
+    const hits = nowM ? [] : [...runs, ...LF].filter((o) => (mode === "build" ? shown(o) || o.built : !o.kind || o.built)).map((o) => [dist(o) + (mode === "ski" ? (o.kind ? 9 : 0) : o.built ? 9 : 0), o]).filter((h) => h[0] < (mode === "ski" ? 17 : 28)).sort((a, c) => a[0] - c[0]);
     if (!hits.length) {      // prazen sneg: začni točno tam
       if (mode !== "ski") return; const p = mapPick(V, (mx - ox) / Z, (my - oy) / Z); if (!p) return; let nr = null, nd = 1e9; for (const r of runs) for (const c of r.pts) { const w = (c.x - p.x) ** 2 + (c.z - p.z) ** 2; if (w < nd) { nd = w; nr = r; } }
-      if (Math.sqrt(nd) > 700) return; audio.play("click"); haptic(6); choose({ kind: "start", at: true, i: -1, name: mt("here"), pts: [p], runs: [], near: nr.id, nearName: nr.name }, false); return;
+      if (Math.sqrt(nd) > (nowM ? 900 : 700)) { if (nowM) toast(nw("far"), "warn"); return; } audio.play("click"); haptic(6); choose({ kind: "start", at: true, i: -1, name: mt("here"), pts: [p], runs: [], near: nr.id, nearName: nr.name }, false); return;
     }
     const near = hits.filter((h) => h[0] < hits[0][0] + 7).map((h) => h[1]), at = near.indexOf(sel);
     audio.play("click"); haptic(6); choose(near[(at + 1) % near.length], false);
@@ -248,8 +249,10 @@ function openSkiChooser(pick) {
   const setMode = (m) => { mode = m; filter = m === "build" ? ([...PL.values()].some((p) => p && p.ok) ? "now" : "all") : "all"; };
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return; audio.init();
-    if (b.classList.contains("x")) { audio.play("click"); closeSkiMap(); return; }
+    if (b.classList.contains("x")) { audio.play("click"); closeSkiMap(); if (nowM && !ski.active) liveHub("races"); return; }
     if (b.classList.contains("mfit")) { audio.play("click"); fitAll(); return; }
+    if (b.dataset.nt) { audio.play("click"); if (b.dataset.nt !== "free") { closeSkiMap(); liveHub(b.dataset.nt); } return; }
+    if (b.dataset.m === "now") { if (!sel.near) { let nd = 1e12; const p = sel.pts[0]; for (const r of runs) for (const c of r.pts) { const w = (c.x - p.x) ** 2 + (c.z - p.z) ** 2; if (w < nd) { nd = w; sel.near = r.id; sel.nearName = r.name; } } } nowGo(sel); return; }
     if (b.dataset.live) { audio.play("click"); closeSkiMap(); enterLive(); return; }
     if (b.dataset.mode) { audio.play("click"); if (b.dataset.mode === mode && view === "map") return; view = "map"; setMode(b.dataset.mode); const n = mode === "build" ? nextPlan() : null; choose(mode === "ski" ? ST.find((x) => x.i === mapStart) || ST[0] : n ? n[0] : [...PL.keys()][0] || LF[0], false); requestAnimationFrame(() => { size(); fitAll(); }); return; }
     if (b.dataset.start) { audio.play("click"); choose(ST.find((x) => x.i === Number(b.dataset.start))); return; }
@@ -274,13 +277,13 @@ if (b.dataset.f) { filter = b.dataset.f; audio.play("click"); if (mode === "buil
     else if (m === "open") { const o = { type: sel.kind ? "lift" : "piste", id: sel.id }, P = sel.pts, c = P[Math.floor(P.length / 2)]; if (ski.active) ski.stop(); closeSkiMap(); world.focusOn(c.x, c.z, Math.max(500, (sel.length || sel.l.length) * 0.8)); selectObject(o); }
     else if (m === "build") { const r = sel.kind ? sim.buildLiftFromBlueprint(sel.bp) : sim.buildPisteFromBlueprint(sel.id); if (r.ok) { audio.play("build"); haptic(15); for (const k of ["liftList", "slopeList"]) delete $(k).dataset.bpHtml; } else { toast(reasonText(r), "error"); audio.play("error"); } refresh(); }
   });
-  el._key = (e) => { if (e.key === "Escape") closeSkiMap(); else if (e.key === "Enter" && sel && !sel.kind && mode === "ski" && e.target.tagName !== "BUTTON") start(sel.id); }; document.addEventListener("keydown", el._key);
+  el._key = (e) => { if (e.key === "Escape") { closeSkiMap(); if (nowM && !ski.active) liveHub("races"); } else if (e.key === "Enter" && sel && !sel.kind && mode === "ski" && e.target.tagName !== "BUTTON") start(sel.id); }; document.addEventListener("keydown", el._key);
   sel = pick && pick.lift ? LF.find((l) => l.bp === pick.lift || l.id === pick.lift) : pick && pick.piste ? runs.find((r) => r.id === pick.piste) : null;
   if (mode === "build") { setMode("build"); if (sel && !shown(sel)) filter = "all"; }
   if (!sel) { const n = mode === "build" ? nextPlan() : null; sel = n ? n[0] : mode === "build" ? [...PL.keys()][0] || LF[0] : ST.find((x) => x.i === mapStart) || [...ST].sort((a, b) => b.runs.filter((r) => r.built).length - a.runs.filter((r) => r.built).length)[0]; if (sel.kind === "start") longOf(sel); }
   chips(); sheet(true); audio.play("open");
   el._ro = new ResizeObserver(size); el._ro.observe(box); size();
-  el._iv = setInterval(() => { if (performance.now() > touchBusy) { if (mode === "build" && ++el._n % 3 === 0) { const a = [...PL.values()].filter((p) => p && p.ok).length; plans(); if ([...PL.values()].filter((p) => p && p.ok).length !== a) { chips(); redraw(); } } if (sel && sel.id && !sel.built) { const w = world.pistes.has(sel.id); if (w) refresh(); } sheet(); } }, 1000); el._n = 0;
+  el._iv = setInterval(() => { if (nowM) redraw(); if (performance.now() > touchBusy) { if (mode === "build" && ++el._n % 3 === 0) { const a = [...PL.values()].filter((p) => p && p.ok).length; plans(); if ([...PL.values()].filter((p) => p && p.ok).length !== a) { chips(); redraw(); } } if (sel && sel.id && !sel.built) { const w = world.pistes.has(sel.id); if (w) refresh(); } sheet(); } }, 1000); el._n = 0;
   img.ok.then(redraw); if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
 }
 

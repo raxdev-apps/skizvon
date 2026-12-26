@@ -2252,6 +2252,7 @@ function enterCat(id) {
   S.mode = "ski"; S.catH = 17.7; world.showBlueprints(null); audio.init(); audio.play("open");
 }
 function onSkiExit() {
+  if (S.liveOn && S.now) { S.mode = "build"; nowExit(); if (!S.liveSkip) nowOpen(); return; }
   if (S.liveOn) { S.mode = "build"; document.querySelector(".live-res")?.remove(); if (!S.liveSkip && !liveEl) liveHub(liveRun && liveRun.mode === "cup" ? "cup" : liveRun && liveRun.mode === "week" ? "week" : "races"); return; }
   if (tutor) tutor.skied = true;
   closeSkiMap();
@@ -2946,7 +2947,7 @@ async function boot() {
     return;
   }
   ski = new SkiMode(world, sim, {
-    colors: rxGear, snowSet: () => S.snowSet, onExit: onSkiExit, onResult: onSkiResult, onMap: () => openSkiChooser(), onPause: () => skiPause(), raceTick: raceHud,
+    colors: rxGear, snowSet: () => S.snowSet, onExit: onSkiExit, onResult: onSkiResult, onMap: () => openSkiChooser(S.now ? { free: 1 } : undefined), onPause: () => skiPause(), raceTick: raceHud,
     onLive, liveGo: () => lv("go"),
     onSar: (n) => { audio.play("fanfare"); setTimeout(() => audio.play("cash"), 500); return rxSar(n); },
     onTour, onGroom: (r) => { audio.play("fanfare"); if (r.pay) setTimeout(() => audio.play("cash"), 500); return r.pay ? rxCat(r.stars) : 0; }, onCatSki: (id) => { ski._teardown(true); ski.tour = null; ski.at = null; enterSki(id); },
@@ -3026,7 +3027,7 @@ function loop(now) {
   sim.updateWorld(world);
   if (skiing && SkiMode.SETS[S.snowSet]) world.setWeather(SkiMode.SETS[S.snowSet].wx, 1);      // izbrane razmere veljajo samo za vožnjo
   if (S.nightPreview && !skiing) world.setTime(21.5);
-  if (S.liveOn) world.setTime(skiing ? S.liveH || 11 : 11);
+  if (S.liveOn) world.setTime(skiing ? S.liveH || 11 : 11); if (S.now) nowTick(skiing);
   if (skiing && ski.cat) world.setTime((S.catH = Math.min(20.5, S.catH + dt * 0.012)));      // iz modrega mraka v noč
   if (skiing) {
     ski.update(dt);
@@ -3050,7 +3051,7 @@ function loop(now) {
     skiSpeed: skiing && !ski.cat ? ski.vel.length() : 0,
     skiEdge: skiing ? ski.edge || 0 : 0,
     skiSkid: skiing ? ski.skid || 0 : 0,
-    live: skiing && !!ski.live, skiG: skiing ? Math.abs(ski.latAcc || 0) : 0, skiTuck: skiing && !!ski.tuckOn, crowd: skiing ? crowdNear() : null, gun: skiing && ski.live && world.raceGuns ? world.gunNear(ski.pos.x, ski.pos.z, ski.yaw) : null, skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? -(ski.steerS || 0) : 0,
+    live: skiing && !!ski.live, skiG: skiing ? Math.abs(ski.latAcc || 0) : 0, skiTuck: skiing && !!ski.tuckOn, crowd: skiing ? crowdNear() : null, gun: skiing && ski.live && world.raceGuns ? world.gunNear(ski.pos.x, ski.pos.z, ski.yaw) : skiing && S.now ? world.catNear(ski.pos.x, ski.pos.z, ski.yaw) : null, skiTunnel: skiing ? ski.inTunnel || 0 : 0, skiBrake: skiing && !!(ski._lastInput && ski._lastInput.brake), skiTurn: skiing ? -(ski.steerS || 0) : 0,
     skiPowder: skiing && (ski.surf === "powder" || !!(ski.cond && ski.cond.fresh)), skiIce: skiing ? ski.icy || 0 : 0,
     onGround: skiing ? ski.onGround && ski.state === "run" : false,
     cat: skiing && ski.cat ? { v: Math.abs(ski.cat.v), load: ski.cat.pit || 0, down: ski.cat.lift < 0.5 } : null,

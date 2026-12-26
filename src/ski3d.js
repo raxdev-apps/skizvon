@@ -340,7 +340,7 @@ class SnowPatch {
           baseC = mix(baseC, snowC, sNear * 0.95 * (1.0 - vG.w));
           float nearK = 1.0 - smoothstep(30.0, 120.0, sDist);
           // sledi drugih smučarjev: na urejeni progi zareze robnikov, v novem snegu skoraj nič
-          vec2 pU = vec2(vG.y * 9.0 / 12.0, vG.z * 18.0 / 48.0); uS = texture2D(uUs, pU); float usK = gx * (1.0 - 0.7 * fr) * smoothstep(0.30, 0.56, gB.b * 0.5 + gC.b * 0.5) * (1.0 - catM.r);
+          vec2 pU = vec2(vG.y * 9.0 / 12.0, vG.z * 18.0 / 48.0); uS = texture2D(uUs, pU); float usK = gx * (1.0 - uCond.w * smoothstep(0.90, 0.99, vG.x)) * (1.0 - 0.7 * fr) * smoothstep(0.30, 0.56, gB.b * 0.5 + gC.b * 0.5) * (1.0 - catM.r);
           trk = texture2D(uTrk, vW.xz / uTrkL).rgb * tK;
           // rebra ratraka na 6 cm; kar je manjše od pike, izgine namesto da migota
           float acr = vG.y * 9.0 + (gC.b - 0.5) * 0.12; cPh = acr / 0.06 * 6.28318; cFw = fwidth(acr) / 0.06; cK = gx * (1.0 - 0.8 * fr) * (1.0 - 0.45 * uCond.y) * (1.0 - trk.b) * (1.0 - 0.75 * usK * uS.a) * (0.55 + 0.75 * gB.b) * max(1.0, 1.6 * catM.r);
@@ -404,7 +404,7 @@ class SnowPatch {
           #include <dithering_fragment>`);
     };
     if (fine) mat.defines.FINE_H = this.fineHalf.toFixed(3);
-    mat.customProgramCacheKey = () => "ski-patch-v8" + (fine ? "f" : "");
+    mat.customProgramCacheKey = () => "ski-patch-v9" + (fine ? "f" : "");
     return mat;
   }
 
@@ -1492,6 +1492,7 @@ class SkiMode {
         if (list) for (const o of list) out.push(o);
       }
     }
+    if (this.world.groomLive) for (const g of this.world.groomers) if (g.piste && Math.abs(g.group.position.x - x) < 30 && Math.abs(g.group.position.z - z) < 30) out.push({ x: g.group.position.x, z: g.group.position.z, r: 2.5, kind: "tower", id: "cat" + g.index });
     const RG = this.world.raceGuns; if (RG) for (const q of RG.pos) if (Math.abs(q.x - x) < 24 && Math.abs(q.z - z) < 24) out.push(q.ob || (q.ob = { x: q.x, z: q.z, r: 0.8, kind: "tower", id: "rg" + Math.round(q.x) + "_" + Math.round(q.z) }));
     if (this.forest && this.forest.ims.length) {
       const T = this.forest.T, i = Math.floor(x / T), j = Math.floor(z / T);
