@@ -20,7 +20,7 @@ function skiPause() {
   ski.paused = true; ski.input.keys.clear(); ski.input._knob && ski.input._knob(); const race = !!ski.race, live = !!ski.live && race, solo = live && liveRun && liveRun.mode !== "cup", r = ski.race;
   const el = (pauseEl = document.createElement("div")); el.className = "pz"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", pu("pause"));
   const tg = (k, on, l) => `<button class="pz-t" data-p="${k}" role="switch" aria-checked="${on}"><span>${esc(l)}</span><i></i></button>`;
-  el.innerHTML = `<div class="pz-c"><div class="pz-h"><h2>${esc(pu("pause"))}</h2>${race ? `<p>${live ? `${esc(lv(ski.live.C.id))}, ` : ""}${liveT(r.t + ski.penalty)}, ${esc(pu("gates").toLowerCase())} ${r.passed}/${ski.course.gates.length}</p>` : ""}</div>
+  el.innerHTML = `<div class="pz-c"><div class="pz-h"><h2>${esc(pu("pause"))}</h2>${race ? `<p>${live ? `${esc(lname(ski.live.C))}, ` : ""}${liveT(r.t + ski.penalty)}${ski.course.gates.length ? `, ${esc(pu("gates").toLowerCase())} ${r.passed}/${ski.course.gates.length}` : ""}</p>` : ""}</div>
     <button class="pz-b go" data-p="go">${esc(pu("resume"))}</button>${solo ? `<button class="pz-b" data-p="again">${esc(pu("again"))}</button>` : ""}
     ${live ? ctlPick() : ""}<div class="pz-s">${tg("assist", SkiMode.assist, pu("assist"))}${tg("sound", S.settings.sound, pu("sound"))}<button class="pz-t" data-p="snd"><span>${esc(sn("t"))}: test</span>${SND_I}</button></div>
     <button class="pz-b end" data-p="end">${esc(pu(race ? "quitR" : "quitF"))}</button></div>`;
@@ -58,7 +58,13 @@ function settingsTabs() {
 }
 
 /** Prikaz tekme: čas na sredini, medalja, ki je še dosegljiva, in vratca po vrsti */
+function duelHud(k, el, r) {
+  const R = k.live.rv[0], L = r.p.length - 15, T = r.t + k.penalty; if (!R) return; if (!R.al) k._rivalAt(R, 0); let D = el.querySelector(".du"); if (!D) { D = document.createElement("div"); D.className = "du"; D.innerHTML = `<div><i></i><span>${esc(pl("you"))}</span></div><div><i></i><span>${esc(R.name)}</span></div><b></b>`; el.appendChild(D); D._e = [...D.querySelectorAll("i")]; D._b = D.querySelector("b"); D._s = D.querySelectorAll("span")[1]; }
+  D._s.textContent = R.name; const me = clamp(r.p.cum[k.progressIdx] / L, 0, 1), f = Math.min(R.n - 1.001, r.t * 2), j = Math.floor(f), he = clamp((R.al[j] + (R.al[Math.min(R.n - 1, j + 1)] - R.al[j]) * (f - j)) / L, 0, 1); D._e[0].style.width = `${me * 100}%`; D._e[1].style.width = `${he * 100}%`;
+  const n = performance.now(); if (!D._t || n - D._t > 220) { D._t = n; const d = r.t > 1.5 ? T - k._rivalAt(R, r.p.cum[k.progressIdx]) : 0; D._b.textContent = r.t > 1.5 ? `${d <= 0 ? "−" : "+"}${Math.abs(d).toFixed(2).replace(".", ",")}` : ""; D._b.className = d <= 0 ? "du-g" : "du-r"; }
+}
 function raceHud(k, el, r) {
+  const du = !!(k.live && k.live.C.lane); el.classList.toggle("duel", du); if (du) duelHud(k, el, r);
   const n = k.course.gates.length, T = r.t + k.penalty, M = SkiMode.LIVE_MED, f = (s, d = 1) => { const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(d).padStart(d + 3, "0").replace(".", ",")}`; };
   if (el._n !== n || !el.querySelector(".rh")) { el._n = n; el._k = ""; el.innerHTML = `<div class="rh"><b class="rh-t"></b><span class="rh-m"><i class="md"></i><b></b></span><div class="rh-g">${"<i></i>".repeat(n)}</div><em></em></div>`; el._e = { t: el.querySelector(".rh-t"), m: el.querySelector(".rh-m"), mb: el.querySelector(".rh-m b"), g: [...el.querySelectorAll(".rh-g i")], p: el.querySelector("em") }; }
   const E = el._e, t0 = f(T); if (E.t.textContent !== t0) E.t.textContent = t0; const live = !!k.live, q = !live || T <= r.ref ? "gold" : T <= r.ref * M.silver ? "silver" : T <= r.ref * M.bronze ? "bronze" : "";

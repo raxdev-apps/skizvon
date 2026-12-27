@@ -2294,7 +2294,7 @@ function enterCat(id) {
 }
 function onSkiExit() {
   if (S.liveOn && S.now) { S.mode = "build"; nowExit(); if (!S.liveSkip) nowOpen(); return; }
-  if (S.liveOn) { S.mode = "build"; document.querySelector(".live-res")?.remove(); if (!S.liveSkip && !liveEl) liveHub(liveRun && liveRun.mode === "cup" ? "cup" : liveRun && liveRun.mode === "week" ? "week" : "races"); return; }
+  if (S.liveOn) { S.mode = "build"; document.querySelector(".live-res")?.remove(); if (!S.liveSkip && !liveEl) liveHub(liveRun && ["cup", "week", "par"].includes(liveRun.mode) ? liveRun.mode : undefined); return; }
   if (tutor) tutor.skied = true;
   closeSkiMap();
   S.mode = "build";

@@ -1037,7 +1037,7 @@ class SkiMode {
     this.opts = opts;
     this.active = false;
     this.input = new SkiInput();
-    this.skier = null; this._ghG = null; this._bib = undefined;
+    this.skier = null; this._ghG = null; this._bib = undefined; this._pup = null;
     this.course = null;
     this.state = "idle";
     this._hud = {};
@@ -2396,7 +2396,7 @@ class SkiMode {
     const port = 1 - clamp((cam.aspect - 0.45) / 0.65, 0, 1);
     const fov = 50 + port * 7 + this.camZoom * 6 + (M < 2 ? fast * 24 : clamp((speed - 17) / 18, 0, 1) * 7); this.camFov = lerp(this.camFov || fov, fov, ease(2.4));      // hitreje = širši kot, kamera pa bližje: smučar ostane enako velik, svet pa švigne mimo
     this.camAcc = lerp(this.camAcc || 0, clamp((speed - (this._spO || speed)) / Math.max(dt, 1e-3), -8, 8), ease(1.6)); this._spO = speed;
-    const dist = M < 2 ? [4.9, 3.7][M] * (1 + port * 0.16) * Math.tan((28.5 + port * 3.5) * Math.PI / 180) / Math.tan(this.camFov * Math.PI / 360) * (1 + this.camAcc * 0.03) : 19 * (1 + port * 0.16) + this.camZoom * 0.35;
+    const dist = M < 2 ? [4.9, 3.7][M] * (1 + port * 0.16) * Math.tan((28.5 + port * 3.5) * Math.PI / 180) / Math.tan(this.camFov * Math.PI / 360) * (1 + this.camAcc * 0.03) : 19 * (1 + port * 0.16) + this.camZoom * 0.35; const far = this.live && this.live.C.lane ? 1.42 : 1;
     // točka sledenja: smučar, zglajeno; v zraku kamera le delno sledi višini
     const base = _v2.set(P.x, (this.onGround ? P.y : lerp(this._groundY(P.x, P.z), P.y, 0.7)) + 0.9, P.z);
     if (!this.camLook || this.state === "lift" || this.state === "rewind") this.camLook = (this.camLook || new THREE.Vector3()).copy(base);
@@ -2405,7 +2405,7 @@ class SkiMode {
     this.camLook.x = lerp(this.camLook.x, base.x, ease(6)); this.camLook.z = lerp(this.camLook.z, base.z, ease(6)); this.camLook.y = lerp(this.camLook.y, base.y, ease(4));
     const C = this.camLook, cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
     this.camPos = this.camPos || new THREE.Vector3();
-    this.camPos.set(C.x - ax * dist * cp, C.y + dist * sp, C.z - az * dist * cp);
+    this.camPos.set(C.x - ax * dist * far * cp, C.y + dist * far * sp * (far > 1 ? 1.12 : 1), C.z - az * dist * far * cp);
     const g = this.gy(this.camPos.x, this.camPos.z) + 1.15;
     if (this.camPos.y < g) this.camPos.y = g;
     { const T = this.world.tunnel; if (T && this.pos.y < T.y + 5) { const dx = this.camPos.x - T.x, dz = this.camPos.z - T.z, a = dx * T.tx + dz * T.tz, u = dx * T.nx + dz * T.nz, k = 1 - sstep(T.half + 1, T.half + 8, Math.abs(a)); if (k > 0 && Math.abs(u) < 16) { const top = T.y - a * T.slope + 3.7, cu = clamp(u, -3.9, 3.9); if (this.camPos.y > top) this.camPos.y = lerp(this.camPos.y, top, k); this.camPos.x += T.nx * (cu - u) * k; this.camPos.z += T.nz * (cu - u) * k; } } }      // kamera ostane pod stropom tunela
@@ -2419,6 +2419,7 @@ class SkiMode {
     // pogled dvignjen toliko, da je smučar vedno v spodnji tretjini slike
     const down = Math.atan2(cam.position.y - C.y, Math.hypot(cam.position.x - C.x, cam.position.z - C.z)) - Math.atan(lerp(0.27, 0.25, port) * Math.tan(cam.fov * Math.PI / 360));
     cam.lookAt(cam.position.x + ax * 20 * Math.cos(down), cam.position.y - 20 * Math.sin(down), cam.position.z + az * 20 * Math.cos(down));
+    if (this.live && this.live.C.lane && this.live.rv[0] && this.live.rv[0].x !== undefined) { const R = this.live.rv[0], q = Math.atan2(R.x - cam.position.x, R.z - cam.position.z) - this.camAng, o = clamp(Math.atan2(Math.sin(q), Math.cos(q)) * 0.3, -0.14, 0.14); this.duel = lerp(this.duel || 0, this.race ? o : 0, ease(2.5)); cam.rotateOnWorldAxis(_up, this.duel); }      // dvoboj: pogled malo proti nasprotniku
     this.camRoll = lerp(this.camRoll || 0, this.onGround && this.state === "run" ? clamp(-this.latAcc * 0.0095, -0.13, 0.13) : 0, ease(3.2)); cam.rotateZ(this.camRoll);
     if (this.world.controls && this.world.controls.target) this.world.controls.target.copy(P);
     this.world.rush = M < 2 && this.state === "run" ? clamp((speed - 15) / 18, 0, 1) : 0;
@@ -2685,7 +2686,7 @@ class SkiMode {
       });
     }
     this.root = null;
-    this.skier = null; this._ghG = null; this._bib = undefined;
+    this.skier = null; this._ghG = null; this._bib = undefined; this._pup = null;
     this.course = null;
     this._obstacleGrid = null;
     this._setUiMode(false);
