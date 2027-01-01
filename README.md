@@ -1,17 +1,10 @@
 # SkiZvon
 
-Ski Resort Tycoon v brskalniku: zgradi smučišče na pravem reliefu, nato ga prismučaj sam. Dva načina: **Tycoon** in **LiveSki**. Deluje na telefonu in računalniku.
+Ski Resort Tycoon v brskalniku: zgradi smučišče na pravem reliefu, potem ga odsmučaj sam. Telefon in računalnik.
+
+Igraj: https://raxdevlab.com/skizvon/
 
 Neuradna igra. Ni povezana z upravljavcem smučišča.
-
-## Zgradba
-
-- koren repozitorija: sestavljena igra (`index.html`, `app.js`, `app.css`, `f`, `icons`, `intro`, `map`)
-- `src`: izvorna koda
-- `static`: slike, ikone in manifest
-- `tools`: priprava karte, okoliških gora in ikone
-
-Sestavljanje: `npm install`, `node build.mjs`, nato vsebino mape `dist` skopiraj v koren.
 
 ## Viri
 
@@ -19,5 +12,6 @@ Sestavljanje: `npm install`, `node build.mjs`, nato vsebino mape `dist` skopiraj
 - Relief in drevesa: GURS, lidar CLSS (CC BY 4.0)
 - Okolica: Terrain Tiles
 - Vreme: MET Norway (CC BY 4.0)
+- Three.js (MIT), pisavi Barlow (OFL): LICENCE-TRETJIH.txt
 
-by RAXDEV
+© RAXDEVLAB. Vse pravice pridržane.
